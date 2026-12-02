@@ -1,8 +1,8 @@
 ---
-description: Menü: Stand, Status im Detail, E-Mail-Stufe, Plugin aktualisieren
+description: Menu: current state, detailed status, email level, update the plugin
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/bin/tokenlore" status:*)
 disable-model-invocation: true
 ---
 !`sh "${CLAUDE_PLUGIN_ROOT}/bin/tokenlore" status --args ''`
 
-Gib die Ausgabe oben unverändert wieder und füge nur diese Zeile an: „Ohne Auswahlfenster: E-Mail-Stufe mit /tokenlore:email off|short|full, aktualisieren im Terminal mit claude plugin marketplace update tokenlore und claude plugin update tokenlore@tokenlore.“
+Repeat the output above exactly as it is and add only this line: "Without the selection dialog: set the email level with /tokenlore:email off|short|full; update in the terminal with claude plugin marketplace update tokenlore and claude plugin update tokenlore@tokenlore."

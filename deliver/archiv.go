@@ -13,9 +13,9 @@ import (
 )
 
 // MsgArchiveRecreated meldet status, wenn der Abgleich das Archiv neu anlegen musste, weil der Ordner fehlte.
-const MsgArchiveRecreated = "Archiv fehlte, neu angelegt; alles, was noch in den Sitzungsdateien und in stats-cache.json steht, ist wieder übernommen."
+const MsgArchiveRecreated = "Archive was missing and has been recreated; everything still in the session files and in stats-cache.json has been read in again."
 
-var errNoIdentity = errors.New("Kennung dieses Rechners fehlt (tokenlore-id), bitte neu koppeln.")
+var errNoIdentity = errors.New("This computer's ID is missing (tokenlore-id), please pair again.")
 
 // archiveIdentity ist die Kennung, nach der der Archivordner heißt: die Kennungsdatei, sonst ihre Kopie im Merkzettel.
 func archiveIdentity(configDir string, st *state.State, paired string) (state.Identity, error) {
@@ -53,7 +53,7 @@ func fillArchive(dir string, key ed25519.PrivateKey, now func() time.Time, confi
 		return nil, err
 	}
 	if r.Late > 0 {
-		warns = append(warns, fmt.Sprintf("Archiv: %d Anfrage(n) nach dem Archivieren weitergeschrieben; die Archivzeile bleibt unverändert", r.Late))
+		warns = append(warns, fmt.Sprintf("Archive: %d request(s) kept being written after archiving; the archive line stays unchanged", r.Late))
 	}
 	if err := a.AddAccounts(r.Accounts, res.CurrentAccountID, res.CurrentEmail); err != nil {
 		return nil, fmt.Errorf("%s: %w", archive.AccountsFile, err)
@@ -67,23 +67,23 @@ func fillArchive(dir string, key ed25519.PrivateKey, now func() time.Time, confi
 		days, err := claudecode.LegacyDays(configDir)
 		if err != nil {
 			// Beim nächsten Abgleich erneut versuchen; die Vorgeschichte gilt erst als übernommen, wenn die Datei steht.
-			warns = append(warns, fmt.Sprintf("Vorgeschichte nicht übernommen, stats-cache.json nicht lesbar: %v", err))
+			warns = append(warns, fmt.Sprintf("Earlier history not imported, stats-cache.json not readable: %v", err))
 		} else {
 			_, dropped, err := a.AddLegacy(days)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", archive.LegacyFile, err)
 			}
 			if dropped > 0 {
-				warns = append(warns, fmt.Sprintf("Vorgeschichte: %d ungültige Tageswerte ausgelassen", dropped))
+				warns = append(warns, fmt.Sprintf("Earlier history: skipped %d invalid daily values", dropped))
 			}
 		}
 	}
 	// Aufräumen ist nur Ordnung: Ein Fehler kostet keine Anfrage, also nur eine Warnung.
 	if err := a.PruneSessionStarts(); err != nil {
-		warns = append(warns, fmt.Sprintf("%s nicht aufgeräumt: %v", archive.SessionsFile, err))
+		warns = append(warns, fmt.Sprintf("Could not clean up %s: %v", archive.SessionsFile, err))
 	}
 	if _, err := a.Pack(res.HeldMonths); err != nil {
-		return nil, fmt.Errorf("Monat packen: %w", err)
+		return nil, fmt.Errorf("Packing month: %w", err)
 	}
 	return warns, nil
 }

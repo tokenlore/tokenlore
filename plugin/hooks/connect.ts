@@ -25,7 +25,7 @@ const EXIT_QUESTION = 3
 const TIMEOUT_MS = 10 * 60 * 1000
 
 const NOT_FINISHED =
-  'tokenlore lief nicht zu Ende (nach 10 Minuten abgebrochen). Ob dieser Rechner gekoppelt ist, zeigt /tokenlore:status.'
+  "tokenlore didn't finish (stopped after 10 minutes). /tokenlore:status shows whether this computer is paired."
 
 // handled meldet, ob das Modul den Aufruf übernimmt: nicht ohne Argumente, nicht mit --vorgaenger oder --frage-json
 // (die Antwort steht schon fest oder jemand will das JSON selbst sehen) und nicht mit einem einfachen
@@ -79,7 +79,7 @@ export const register: Register = on => {
     }
 
     // Die gewählte Antwort steht in der Meldung, damit klar bleibt, was gekoppelt wurde (auch nach einem schnellen Enter).
-    const chosen = `${before}Deine Antwort: ${answer.trim()}\n`
+    const chosen = `${before}Your answer: ${answer.trim()}\n`
     try {
       return { text: chosen + output(await connect(`--vorgaenger ${value}`)) }
     } catch {

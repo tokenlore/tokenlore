@@ -21,19 +21,19 @@ fail=1
 case "${1:-}" in session-start|session-end) fail=0 ;; esac
 
 if [ -z "$os" ] || [ -z "$arch" ]; then
-  echo "tokenlore: Plattform wird nicht unterstützt ($(uname -s 2>/dev/null) $(uname -m 2>/dev/null))." >&2
+  echo "tokenlore: this platform is not supported ($(uname -s 2>/dev/null) $(uname -m 2>/dev/null))." >&2
   exit "$fail"
 fi
 
 dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)
 if [ -z "$dir" ]; then
-  echo "tokenlore: Ordner des Starters nicht ermittelbar" >&2
+  echo "tokenlore: could not find the launcher's folder" >&2
   exit "$fail"
 fi
 bin="$dir/tokenlore-$os-$arch$ext"
 
 if [ ! -f "$bin" ]; then
-  echo "tokenlore: Programm nicht gefunden: $bin" >&2
+  echo "tokenlore: program not found: $bin" >&2
   exit "$fail"
 fi
 # Ausführungsbit geht beim Installieren evtl. verloren: einmal nachholen.
@@ -41,7 +41,7 @@ if [ ! -x "$bin" ]; then
   chmod +x "$bin" 2>/dev/null
 fi
 if [ ! -x "$bin" ]; then
-  echo "tokenlore: Programm nicht ausführbar: $bin" >&2
+  echo "tokenlore: program is not executable: $bin" >&2
   exit "$fail"
 fi
 

@@ -64,7 +64,7 @@ func TestSyncNotConnected(t *testing.T) {
 	cfg, data := connectEnv(t)
 	testLock(t)
 	code, out, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(out+errOut, "Nicht verbunden. Erst /tokenlore:connect ausführen.") {
+	if code != 1 || !strings.Contains(out+errOut, "Not connected. Run /tokenlore:connect first.") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 	code, out, errOut = syncRun(data, cfg, "--background")
@@ -78,14 +78,14 @@ func TestSyncDelivers(t *testing.T) {
 	cfg, data := connectedEnv(t, f)
 	testLock(t)
 	code, out, errOut := syncRun(data, cfg)
-	if code != 0 || !strings.Contains(out, "Abgleich fertig:") {
+	if code != 0 || !strings.Contains(out, "Sync done:") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 	if len(f.ingested()) == 0 {
 		t.Fatal("nichts geliefert")
 	}
 	code, out, _ = syncRun(data, cfg)
-	if code != 0 || !strings.Contains(out, "Nichts Neues.") {
+	if code != 0 || !strings.Contains(out, "Nothing new.") {
 		t.Fatalf("zweiter Lauf: Exit %d: %s", code, out)
 	}
 	assertKeyAbsent(t, data, out+errOut)
@@ -101,7 +101,7 @@ func TestSyncLockBusy(t *testing.T) {
 	}
 	defer release()
 	code, out, _ := syncRun(data, cfg)
-	if code != 0 || !strings.Contains(out, "Ein anderer Abgleich läuft gerade.") {
+	if code != 0 || !strings.Contains(out, "Another sync is running right now.") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	if len(f.ingested()) != 0 {
@@ -155,22 +155,22 @@ func TestSyncEarlyFailuresWriteStatus(t *testing.T) {
 	}{
 		"verbindung": {func(t *testing.T, data string) {
 			os.WriteFile(filepath.Join(data, "connection.json"), []byte("{kaputt"), 0o600)
-		}, "Verbindung nicht lesbar"},
+		}, "Could not read the connection"},
 		"schluessel": {func(t *testing.T, data string) {
 			conn, _, _ := state.LoadConnection(data)
 			conn.KeySum = strings.Repeat("0", 64)
 			conn.Save(data)
-		}, "Geräteschlüssel nicht lesbar"},
+		}, "Could not read the device key"},
 		"url": {func(t *testing.T, data string) {
 			conn, _, _ := state.LoadConnection(data)
 			conn.ServerURL = "http://anders.example"
 			conn.Save(data)
-		}, "Gespeicherte Verbindung ungültig"},
+		}, "Saved connection is invalid"},
 		"ca": {func(t *testing.T, data string) {
 			conn, _, _ := state.LoadConnection(data)
 			conn.CAPEM = "kein Zertifikat"
 			conn.Save(data)
-		}, "gespeicherte CA unbrauchbar"},
+		}, "saved CA is unusable"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeServer(t)
@@ -205,7 +205,7 @@ func TestSyncLoadsConnectionAfterLock(t *testing.T) {
 	}
 	t.Cleanup(func() { lockDevice = old })
 	code, out, errOut := syncRun(data, cfg)
-	if code != 0 || !strings.Contains(out, "Abgleich fertig:") {
+	if code != 0 || !strings.Contains(out, "Sync done:") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 }
@@ -217,11 +217,11 @@ func TestSyncCertErrorHidesSAN(t *testing.T) {
 	cfg, data := connectedEnv(t, f)
 	testLock(t)
 	code, out, errOut := syncRun(data, cfg)
-	if code != 1 || strings.Contains(out+errOut, san) || !strings.Contains(errOut, "Zertifikat des Servers passt nicht zur gepinnten CA oder zum Namen") {
+	if code != 1 || strings.Contains(out+errOut, san) || !strings.Contains(errOut, "The server's certificate doesn't match the pinned CA or the name") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 	s, _ := state.LoadStatus(data)
-	if s.LastError != "Zertifikat des Servers passt nicht zur gepinnten CA oder zum Namen" {
+	if s.LastError != "The server's certificate doesn't match the pinned CA or the name" {
 		t.Fatalf("LastError %q", s.LastError)
 	}
 }
@@ -237,14 +237,14 @@ func TestSyncRefusesFingerprintWithoutCAPEM(t *testing.T) {
 	conn.Save(data)
 	testLock(t)
 	code, out, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(out+errOut, "neu koppeln") {
+	if code != 1 || !strings.Contains(out+errOut, "pair again") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 	if len(f.ingested()) != 0 {
 		t.Fatal("Lieferung trotz fehlender CA")
 	}
 	s, _ := state.LoadStatus(data)
-	if !strings.Contains(s.LastError, "neu koppeln") {
+	if !strings.Contains(s.LastError, "pair again") {
 		t.Fatalf("LastError %q", s.LastError)
 	}
 }
@@ -259,7 +259,7 @@ func TestSyncRefusesCAPEMFingerprintMismatch(t *testing.T) {
 	conn.Save(data)
 	testLock(t)
 	code, out, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(out+errOut, "neu koppeln") {
+	if code != 1 || !strings.Contains(out+errOut, "pair again") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 	if len(f.ingested()) != 0 {
@@ -276,7 +276,7 @@ func TestSyncRefusesCAPEMWithoutFingerprint(t *testing.T) {
 	conn.Save(data)
 	testLock(t)
 	code, out, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(out+errOut, "neu koppeln") {
+	if code != 1 || !strings.Contains(out+errOut, "pair again") {
 		t.Fatalf("Exit %d: %s%s", code, out, errOut)
 	}
 	if len(f.ingested()) != 0 {
@@ -330,7 +330,7 @@ func TestSyncOldServerHint(t *testing.T) {
 		t.Fatal(err)
 	}
 	restFile(t, p)
-	hint := "Hinweis: " + deliver.MsgHeldForServer
+	hint := "Note: " + deliver.MsgHeldForServer
 	status := func() string {
 		var out bytes.Buffer
 		runStatus(nil, &out, data, cfg)
@@ -346,11 +346,11 @@ func TestSyncOldServerHint(t *testing.T) {
 	if n := sessionStartNotice(data, cfg); !strings.Contains(n, deliver.MsgHeldForServer) {
 		t.Fatalf("Sessionstart ohne Hinweis: %q", n)
 	}
-	if code, out, errOut := syncRun(data, cfg); code != 0 || !strings.Contains(out, "Nichts Neues.") || !strings.Contains(out, hint) {
+	if code, out, errOut := syncRun(data, cfg); code != 0 || !strings.Contains(out, "Nothing new.") || !strings.Contains(out, hint) {
 		t.Fatalf("zweiter Lauf: Exit %d: %s%s", code, out, errOut)
 	}
 	f.features = []string{"request_details"}
-	if code, out, errOut := syncRun(data, cfg); code != 0 || strings.Contains(out, hint) || !strings.Contains(out, "Abgleich fertig:") {
+	if code, out, errOut := syncRun(data, cfg); code != 0 || strings.Contains(out, hint) || !strings.Contains(out, "Sync done:") {
 		t.Fatalf("nach dem Aktualisieren: Exit %d: %s%s", code, out, errOut)
 	}
 	if s := status(); strings.Contains(s, deliver.MsgHeldForServer) {

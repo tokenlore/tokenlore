@@ -1,52 +1,52 @@
 # tokenlore
 
-tokenlore ist ein Plugin für Claude Code. Es liest die Nutzungszahlen deiner lokalen Claude-Code-Sitzungen und schickt **Zahlen und Metadaten, nie Inhalte** an deinen eigenen tokenlore-Server. Einen zentralen tokenlore-Server gibt es nicht: Jeder betreibt seinen eigenen, und das Plugin sendet nur an den Server, mit dem du es koppelst. Den Server gibt es im Repo [tokenlore/tokenlore-server](https://github.com/tokenlore/tokenlore-server).
+tokenlore is a plugin for Claude Code. It reads the usage numbers of your local Claude Code sessions and sends **numbers and metadata, never content** to your own tokenlore server. There is no central tokenlore server: everyone runs their own, and the plugin only sends to the server you pair it with. The server lives in the repo [tokenlore/tokenlore-server](https://github.com/tokenlore/tokenlore-server).
 
 ## Installation
 
-In einer `claude`-Sitzung im Terminal:
+In a `claude` session in the terminal:
 
 ```
 /plugin marketplace add tokenlore/tokenlore
 /plugin install tokenlore@tokenlore
 ```
 
-Was gesendet wird, Koppeln, Befehle, Aktualisieren und Deinstallieren: [plugin/README.md](plugin/README.md). Bitte vor dem Koppeln den Abschnitt [Was wird gesendet?](plugin/README.md#was-wird-gesendet) lesen.
+What is sent, pairing, commands, updating and uninstalling: [plugin/README.md](plugin/README.md). Please read the section [What is sent?](plugin/README.md#what-is-sent) before you pair.
 
-## Aufbau
+## Layout
 
-| Ort | Inhalt |
+| Where | What |
 |---|---|
-| `plugin/` | das Plugin, wie Claude Code es installiert: Befehle, Hook, Starter und die fertigen Programme in `plugin/bin/` mit Prüfsummen in `plugin/bin/SHA256SUMS`. Nur dieser Ordner wird in dein Plugin kopiert. |
-| Wurzel | der Go-Quellcode der Programme (`cmd/`, `protocol/`, `source/`, …), die Bauskripte in `scripts/` und der Marktplatz-Eintrag `.claude-plugin/marketplace.json` |
-| [`protocol/doc.md`](protocol/doc.md) | das Lieferformat mit allen Feldern und Grenzen (im Plugin als `PROTOCOL.md`) |
+| `plugin/` | the plugin as Claude Code installs it: commands, hooks, launcher and the ready-built programs in `plugin/bin/` with checksums in `plugin/bin/SHA256SUMS`. Only this folder is copied into your plugin. |
+| root | the Go source code of the programs (`cmd/`, `protocol/`, `source/`, …), the build scripts in `scripts/` and the marketplace entry `.claude-plugin/marketplace.json` |
+| [`protocol/doc.md`](protocol/doc.md) | the delivery format with all fields and limits (in the plugin as `PROTOCOL.md`) |
 
-Die Commits „Version x.y.z“ enthalten den Quellcode und die daraus gebauten Programme. Ältere Versionen aus der Zeit, bevor der Quellcode in dieses Repo kam, enthalten nur das Plugin.
+The commits "Version x.y.z" contain the source code and the programs built from it. The earliest versions contain only the plugin, without source code.
 
-## Selbst nachbauen
+## Rebuild it yourself
 
-Du kannst prüfen, dass die Programme in `plugin/bin/` genau aus diesem Quellcode stammen. Der Bau ist reproduzierbar: gleiche Quellen und gleiche Go-Version ergeben dieselben Dateien, Byte für Byte.
+You can check that the programs in `plugin/bin/` were built from exactly this source code. The build is reproducible: the same sources and the same Go version give the same files, byte for byte.
 
-Du brauchst:
+You need:
 
-- Go genau in der Version aus [`GO_TOOLCHAIN`](GO_TOOLCHAIN) (`go version` prüfen); eine andere Version ergibt andere Prüfsummen, und `build.sh` bricht dann ab. Hast du eine andere Go-Version installiert, lädt Go die passende selbst: `GOTOOLCHAIN=$(cat GO_TOOLCHAIN) bash scripts/verify-build.sh`.
-- bash (unter Windows Git Bash) und git.
+- Go in exactly the version from [`GO_TOOLCHAIN`](GO_TOOLCHAIN) (check with `go version`); a different version gives different checksums, and `build.sh` then stops. If you have a different Go version installed, Go can download the right one itself: `GOTOOLCHAIN=$(cat GO_TOOLCHAIN) bash scripts/verify-build.sh`.
+- bash (Git Bash on Windows) and git.
 
 ```bash
 git clone https://github.com/tokenlore/tokenlore
 cd tokenlore
-git checkout v<version>          # die Version, die du installiert hast
-bash scripts/verify-build.sh     # baut neu und vergleicht mit plugin/bin
+git checkout v<version>          # the version you installed
+bash scripts/verify-build.sh     # rebuilds and compares with plugin/bin
 ```
 
-Erwartet: `OK: Programme entsprechen dem Quelltext`. Weicht eine Datei ab, meldet das Skript welche.
+Expected: `OK: programs match the source`. If a file differs, the script says which one.
 
-## Sicherheit
+## Security
 
-Sicherheitslücken bitte vertraulich melden, siehe [plugin/SECURITY.md](plugin/SECURITY.md).
+Please report security issues privately, see [plugin/SECURITY.md](plugin/SECURITY.md).
 
-## Lizenz
+## License
 
-MIT, siehe [LICENSE](LICENSE). Die Programme enthalten Bibliotheken anderer Lizenzen; deren Texte stehen in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+MIT, see [LICENSE](LICENSE). The programs include libraries under other licenses; their texts are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
-tokenlore ist kein Produkt von Anthropic und nicht mit Anthropic verbunden. „Claude“ und „Claude Code“ sind Marken von Anthropic.
+tokenlore is not a product of Anthropic and is not affiliated with Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.

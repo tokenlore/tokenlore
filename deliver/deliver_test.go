@@ -242,7 +242,7 @@ func TestRunFailureMidwayKeepsAcceptedParts(t *testing.T) {
 	if _, err := Run(context.Background(), deps(cfg, data, rejecting, &sleeper{})); err == nil {
 		t.Fatal("Fehler erwartet")
 	}
-	if stat := loadStatus(t, data); stat.LastError != "Server lehnt Paket ab: requests[3].s: ungültig" {
+	if stat := loadStatus(t, data); stat.LastError != "Server rejected the batch: requests[3].s: ungültig" {
 		t.Fatalf("LastError %q", stat.LastError)
 	}
 	if d := delivered(t, data); d.Lines["2026-10.jsonl"] != 2000 {
@@ -316,7 +316,7 @@ func TestRunGivesUpAfterThreeRetries(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(archDir(data), archive.DeliveredFile)); !os.IsNotExist(err) {
 		t.Fatal("geliefert.json trotz Abbruch geschrieben")
 	}
-	if stat := loadStatus(t, data); stat.LastError != "Server ausgelastet, nächster Versuch beim nächsten Sessionstart" {
+	if stat := loadStatus(t, data); stat.LastError != "Server is busy, next try at the next session start" {
 		t.Fatalf("LastError %q", stat.LastError)
 	}
 }
@@ -327,10 +327,10 @@ func TestRunUnauthorizedMessage(t *testing.T) {
 		return client.IngestResult{}, client.ErrUnauthorized
 	}}
 	_, err := Run(context.Background(), deps(cfg, data, s, &sleeper{}))
-	if err == nil || !strings.Contains(err.Error(), "neu koppeln") {
+	if err == nil || !strings.Contains(err.Error(), "pair again") {
 		t.Fatalf("Fehler %v", err)
 	}
-	if stat := loadStatus(t, data); !strings.Contains(stat.LastError, "neu koppeln") {
+	if stat := loadStatus(t, data); !strings.Contains(stat.LastError, "pair again") {
 		t.Fatalf("LastError %q", stat.LastError)
 	}
 }
@@ -343,7 +343,7 @@ func TestRunNetworkErrorMessage(t *testing.T) {
 	if _, err := Run(context.Background(), deps(cfg, data, s, &sleeper{})); err == nil {
 		t.Fatal("Fehler erwartet")
 	}
-	if stat := loadStatus(t, data); !strings.HasPrefix(stat.LastError, "Server nicht erreichbar: ") {
+	if stat := loadStatus(t, data); !strings.HasPrefix(stat.LastError, "Server not reachable: ") {
 		t.Fatalf("LastError %q", stat.LastError)
 	}
 }
@@ -462,7 +462,7 @@ func TestRunContextErrorMessage(t *testing.T) {
 			if _, err := Run(context.Background(), deps(cfg, data, s, &sleeper{})); err == nil {
 				t.Fatal("Fehler erwartet")
 			}
-			if stat := loadStatus(t, data); stat.LastError != "Zeitgrenze erreicht, nächster Versuch beim nächsten Sessionstart" {
+			if stat := loadStatus(t, data); stat.LastError != "Time limit reached, next try at the next session start" {
 				t.Fatalf("LastError %q", stat.LastError)
 			}
 		})
@@ -518,7 +518,7 @@ func TestRunRequiresConnection(t *testing.T) {
 			if after, _ := os.ReadFile(filepath.Join(data, "state.json")); !bytes.Equal(before, after) {
 				t.Fatal("state.json ohne Kopplung verändert")
 			}
-			if stat := loadStatus(t, data); stat.LastError != "Nicht gekoppelt – erst /tokenlore:connect ausführen" {
+			if stat := loadStatus(t, data); stat.LastError != "Not paired – run /tokenlore:connect first" {
 				t.Fatalf("LastError %q", stat.LastError)
 			}
 		})
@@ -611,7 +611,7 @@ func TestRunCertErrorFixedText(t *testing.T) {
 			if err == nil || strings.Contains(err.Error(), san) {
 				t.Fatalf("Fehler %v", err)
 			}
-			if stat := loadStatus(t, data); stat.LastError != "Zertifikat des Servers passt nicht zur gepinnten CA oder zum Namen" {
+			if stat := loadStatus(t, data); stat.LastError != "The server's certificate doesn't match the pinned CA or the name" {
 				t.Fatalf("LastError %q", stat.LastError)
 			}
 		})
@@ -626,11 +626,11 @@ func TestRunCertErrorWithoutPinningIsNeutral(t *testing.T) {
 	wrapped := &client.TransportError{Err: &url.Error{Op: "Post", URL: "https://x", Err: e}}
 	s := &fakeSender{fn: func(int, []byte) (client.IngestResult, error) { return client.IngestResult{}, wrapped }}
 	_, err := Run(context.Background(), deps(cfg, data, s, &sleeper{}))
-	if err == nil || strings.Contains(err.Error(), san) || strings.Contains(err.Error(), "gepinnt") {
+	if err == nil || strings.Contains(err.Error(), san) || strings.Contains(err.Error(), "pinned") {
 		t.Fatalf("Fehler %v", err)
 	}
 	stat := loadStatus(t, data)
-	if stat.LastError != client.MsgCertUntrusted || !strings.Contains(stat.LastError, "--ca <fingerabdruck>") {
+	if stat.LastError != client.MsgCertUntrusted || !strings.Contains(stat.LastError, "--ca <fingerprint>") {
 		t.Fatalf("LastError %q", stat.LastError)
 	}
 }
@@ -639,12 +639,12 @@ func TestRunCertErrorWithoutPinningIsNeutral(t *testing.T) {
 func TestRunRejectedTimestampHintsClock(t *testing.T) {
 	cfg, data := env(t, map[string][]byte{"s1.jsonl": fixture(t)})
 	s := &fakeSender{fn: func(int, []byte) (client.IngestResult, error) {
-		return client.IngestResult{}, &client.RejectedError{Status: 400, Path: "requests[0].ts", Msg: "liegt in der Zukunft"}
+		return client.IngestResult{}, &client.RejectedError{Status: 400, Path: "requests[0].ts", Msg: "in the future"}
 	}}
 	if _, err := Run(context.Background(), deps(cfg, data, s, &sleeper{})); err == nil {
 		t.Fatal("Fehler erwartet")
 	}
-	if stat := loadStatus(t, data); stat.LastError != "Server lehnt Paket ab: requests[0].ts: liegt in der Zukunft – Systemuhr prüfen" {
+	if stat := loadStatus(t, data); stat.LastError != "Server rejected the batch: requests[0].ts: in the future – check the system clock" {
 		t.Fatalf("LastError %q", stat.LastError)
 	}
 }
@@ -706,7 +706,7 @@ func TestUnauthorizedMessageByReason(t *testing.T) {
 // ist an IsOutdatedMessage zu erkennen; ohne gültige Version nennt sie keine.
 func TestOutdatedMessage(t *testing.T) {
 	got := message(fmt.Errorf("x: %w", &client.OutdatedError{Min: "12.34.56"}), testKey)
-	if !strings.HasPrefix(got, "Bitte tokenlore auf mindestens 12.34.56 aktualisieren") ||
+	if !strings.HasPrefix(got, "Please update tokenlore to at least 12.34.56") ||
 		!strings.Contains(got, "claude plugin update tokenlore@tokenlore") || !strings.Contains(got, "/reload-plugins") {
 		t.Fatalf("Meldung %q", got)
 	}
@@ -714,11 +714,34 @@ func TestOutdatedMessage(t *testing.T) {
 		t.Fatalf("gekürzt oder nicht erkannt: %q", got)
 	}
 	none := message(&client.OutdatedError{}, testKey)
-	if !strings.HasPrefix(none, "Bitte tokenlore aktualisieren") || !IsOutdatedMessage(none) {
+	if !strings.HasPrefix(none, "Please update tokenlore:") || !IsOutdatedMessage(none) {
 		t.Fatalf("ohne Version %q", none)
 	}
 	if IsOutdatedMessage(MsgRevoked) || IsOutdatedMessage("") {
 		t.Fatal("andere Meldung gilt als veraltet")
+	}
+}
+
+// Ein Status aus einer Version vor der englischen Ausgabe hält deutsche Meldungen: CurrentMessage gibt die heutigen
+// zurück, und IsOutdatedMessage erkennt auch die deutsche 426-Meldung.
+func TestCurrentMessageLegacy(t *testing.T) {
+	for old, want := range map[string]string{
+		"Dieser Ordner stammt von einem anderen Rechner oder einer anderen Kopplung und liefert nichts, bis du ihn neu koppelst.": MsgOtherDevice,
+		"Signaturschlüssel fehlt, bitte neu koppeln.": MsgSignKeyMissing,
+		"Dein tokenlore-Server ist älter als dieses Plugin. Der Betreiber muss ihn aktualisieren, danach koppelst du einmal neu. Deine Zahlen warten so lange hier.":                          MsgServerTooOld,
+		"Der Server kennt den Signaturschlüssel dieses Geräts nicht mehr, meist weil ein anderes Gerät ihn beim Koppeln übernommen hat; dieses Gerät liefert nichts, bis du es neu koppelst.": MsgSignKeyTaken,
+		"Bitte tokenlore auf mindestens 1.2.3 aktualisieren: claude plugin marketplace update tokenlore, dann claude plugin update tokenlore@tokenlore, danach /reload-plugins.":              OutdatedMessage("1.2.3"),
+		"Bitte tokenlore aktualisieren: claude plugin marketplace update tokenlore, dann claude plugin update tokenlore@tokenlore, danach /reload-plugins.":                                   OutdatedMessage(""),
+		MsgOtherDevice: MsgOtherDevice,
+		"irgendwas":    "irgendwas",
+		"":             "",
+	} {
+		if got := CurrentMessage(old); got != want {
+			t.Errorf("CurrentMessage(%q) = %q, want %q", old, got, want)
+		}
+	}
+	if !IsOutdatedMessage("Bitte tokenlore auf mindestens 1.2.3 aktualisieren: claude plugin marketplace update tokenlore, dann claude plugin update tokenlore@tokenlore, danach /reload-plugins.") {
+		t.Error("deutsche 426-Meldung nicht erkannt")
 	}
 }
 

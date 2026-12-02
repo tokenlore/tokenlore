@@ -34,7 +34,7 @@ func TestScanSummaryOnFixture(t *testing.T) {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
 	s := out.String()
-	if !strings.Contains(s, "claude-opus-5-5") || !strings.Contains(s, "Anfragen gesamt: 1") {
+	if !strings.Contains(s, "claude-opus-5-5") || !strings.Contains(s, "Requests in total: 1") {
 		t.Fatalf("Zusammenfassung:\n%s", s)
 	}
 	st, _ := state.Load(data)
@@ -84,7 +84,7 @@ func TestSummaryCountsDuplicatesOnce(t *testing.T) {
 	}
 	var out bytes.Buffer
 	printSummary(&out, []protocol.RequestLine{line("10"), line("7")}, 0)
-	if !strings.Contains(out.String(), "Anfragen gesamt: 1") {
+	if !strings.Contains(out.String(), "Requests in total: 1") {
 		t.Fatalf("%s", out.String())
 	}
 	fields := strings.Fields(strings.Split(strings.TrimSpace(out.String()), "\n")[4])

@@ -30,8 +30,8 @@ func TestConnectServerMoveSameDevice(t *testing.T) {
 	if sentSource(t, f) != sentSource(t, g) {
 		t.Fatal("andere device_source nach dem Umzug")
 	}
-	if strings.Contains(out, "altes Gerät bleibt") || strings.Contains(out, "bisherige Verbindung") ||
-		!strings.Contains(out, "Bestehendes Gerät neu gekoppelt") {
+	if strings.Contains(out, "old device stays") || strings.Contains(out, "previous connection") ||
+		!strings.Contains(out, "Existing device paired again") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 	conn, ok, err := state.LoadConnection(data)
@@ -54,7 +54,7 @@ func TestConnectOtherServerIDSameAddress(t *testing.T) {
 	if sentSource(t, f) == before {
 		t.Fatal("gleiche device_source für eine andere server_id")
 	}
-	if !strings.Contains(out, "Das alte Gerät bleibt auf dem Server") {
+	if !strings.Contains(out, "The old device stays on the server") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 }
@@ -72,10 +72,10 @@ func TestConnectNeedsServerInfo(t *testing.T) {
 		f := newFakeServer(t)
 		set(f)
 		code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-		if code != 1 || !strings.Contains(out, "Kopplung abgebrochen") || f.pairCalls.Load() != 0 {
+		if code != 1 || !strings.Contains(out, "pairing canceled") || f.pairCalls.Load() != 0 {
 			t.Fatalf("%s: Exit %d, %d Pair-Aufrufe: %s", name, code, f.pairCalls.Load(), out)
 		}
-		if name == "404" && !strings.Contains(out, "keine Server-Kennung") {
+		if name == "404" && !strings.Contains(out, "doesn't report a server ID") {
 			t.Fatalf("404: %s", out)
 		}
 		assertNothingStored(t, data)
@@ -88,7 +88,7 @@ func TestConnectOutdated(t *testing.T) {
 	f := newFakeServer(t)
 	f.pairCode, f.pairBody = http.StatusUpgradeRequired, outdatedBody
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 1 || !strings.Contains(out, deliver.OutdatedMessage("9.9.9")) || !strings.Contains(out, "Kopplungscode bleibt gültig") {
+	if code != 1 || !strings.Contains(out, deliver.OutdatedMessage("9.9.9")) || !strings.Contains(out, "pairing code stays valid") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -103,15 +103,15 @@ func TestOutdatedShownEverywhere(t *testing.T) {
 	testLock(t)
 	want := deliver.OutdatedMessage("9.9.9")
 	code, _, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(errOut, want) || strings.Contains(errOut, "So koppelst du neu") {
+	if code != 1 || !strings.Contains(errOut, want) || strings.Contains(errOut, "To pair again") {
 		t.Fatalf("sync: Exit %d: %s", code, errOut)
 	}
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), want) || strings.Contains(out.String(), "So koppelst du neu") {
+	if !strings.Contains(out.String(), want) || strings.Contains(out.String(), "To pair again") {
 		t.Fatalf("status:\n%s", out.String())
 	}
-	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, want) || strings.Contains(msg, "So koppelst du neu") {
+	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, want) || strings.Contains(msg, "To pair again") {
 		t.Fatalf("Sessionstart: %q", msg)
 	}
 
@@ -131,7 +131,7 @@ func TestOutdatedShownEverywhere(t *testing.T) {
 // Meldung des Servers statt „ausgelastet“. Dass jedes andere 503 „ausgelastet“ bleibt, prüfen TestOldDatabase (client)
 // und TestRunGivesUpAfterThreeRetries (deliver).
 func TestOldDatabaseShown(t *testing.T) {
-	const msg = "Die Datenbank des Servers stammt von einer älteren Version; der Betreiber muss sie neu einrichten."
+	const msg = "The server's database is from an older version; the operator must set it up again."
 	body := `{"error":"` + msg + `","reason":"old_database"}`
 
 	// Koppeln: schon die Server-Kennung scheitert.
@@ -139,7 +139,7 @@ func TestOldDatabaseShown(t *testing.T) {
 	f := newFakeServer(t)
 	f.infoCode, f.infoBody = http.StatusServiceUnavailable, body
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 1 || !strings.HasPrefix(out, msg+" – Kopplung abgebrochen.") || f.pairCalls.Load() != 0 {
+	if code != 1 || !strings.HasPrefix(out, msg+" – pairing canceled.") || f.pairCalls.Load() != 0 {
 		t.Fatalf("connect (Info): Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -165,11 +165,11 @@ func TestOldDatabaseShown(t *testing.T) {
 	}
 	var st bytes.Buffer
 	runStatus(nil, &st, data, cfg)
-	if !strings.Contains(st.String(), "Letzter Fehler: "+msg) {
+	if !strings.Contains(st.String(), "Last error: "+msg) {
 		t.Fatalf("status:\n%s", st.String())
 	}
 	// Sitzungsstart wie bei 426 (Entscheidung M11 a): die Meldung, ohne Schritte zum Neukoppeln.
-	if notice := sessionStartNotice(data, cfg); !strings.Contains(notice, msg) || strings.Contains(notice, "So koppelst du neu") {
+	if notice := sessionStartNotice(data, cfg); !strings.Contains(notice, msg) || strings.Contains(notice, "To pair again") {
 		t.Fatalf("Sessionstart: %q", notice)
 	}
 	var hook bytes.Buffer
@@ -200,21 +200,21 @@ func TestOldDatabaseShown(t *testing.T) {
 // "sign_key_unknown". sync, status und der Sitzungsstart zeigen dann deliver.MsgSignKeyTaken mit den Schritten zum
 // Neukoppeln; nach einer gelungenen Lieferung ist die Meldung weg.
 func TestSignKeyTakenShown(t *testing.T) {
-	body := `{"error":"Signatur passt zu keinem Schlüssel des Geräts","path":"requests[0].s","reason":"sign_key_unknown"}`
+	body := `{"error":"signature matches none of the device's signing keys","path":"requests[0].s","reason":"sign_key_unknown"}`
 	f := newFakeServer(t)
 	cfg, data := connectedEnv(t, f)
 	f.ingestCode, f.ingestBody = http.StatusBadRequest, body
 	testLock(t)
 	code, _, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(errOut, deliver.MsgSignKeyTaken) || !strings.Contains(errOut, "So koppelst du neu") {
+	if code != 1 || !strings.Contains(errOut, deliver.MsgSignKeyTaken) || !strings.Contains(errOut, "To pair again") {
 		t.Fatalf("sync: Exit %d: %s", code, errOut)
 	}
 	var st bytes.Buffer
 	runStatus(nil, &st, data, cfg)
-	if !strings.Contains(st.String(), "Letzter Fehler: "+deliver.MsgSignKeyTaken) || !strings.Contains(st.String(), "So koppelst du neu") {
+	if !strings.Contains(st.String(), "Last error: "+deliver.MsgSignKeyTaken) || !strings.Contains(st.String(), "To pair again") {
 		t.Fatalf("status:\n%s", st.String())
 	}
-	if notice := sessionStartNotice(data, cfg); !strings.Contains(notice, deliver.MsgSignKeyTaken) || !strings.Contains(notice, "So koppelst du neu") {
+	if notice := sessionStartNotice(data, cfg); !strings.Contains(notice, deliver.MsgSignKeyTaken) || !strings.Contains(notice, "To pair again") {
 		t.Fatalf("Sessionstart: %q", notice)
 	}
 	var hook bytes.Buffer
@@ -224,9 +224,9 @@ func TestSignKeyTakenShown(t *testing.T) {
 	}
 
 	// Eine andere Ablehnung ohne den Grund bleibt die rohe Meldung, ohne Schritte.
-	f.ingestBody = `{"error":"Signatur passt zu keinem Schlüssel des Geräts","path":"requests[0].s"}`
+	f.ingestBody = `{"error":"signature matches none of the device's signing keys","path":"requests[0].s"}`
 	syncRun(data, cfg)
-	if notice := sessionStartNotice(data, cfg); strings.Contains(notice, deliver.MsgSignKeyTaken) || strings.Contains(notice, "So koppelst du neu") {
+	if notice := sessionStartNotice(data, cfg); strings.Contains(notice, deliver.MsgSignKeyTaken) || strings.Contains(notice, "To pair again") {
 		t.Fatalf("Sessionstart ohne Grund: %q", notice)
 	}
 
@@ -270,10 +270,10 @@ func TestOldLinesOfTakenKeySkippedAfterRepair(t *testing.T) {
 	out := mustConnect(t, cfg, data, f)
 	// Was mit den älteren Zeilen geschieht, steht genau einmal da: in der Zeile zum ersten Abgleich mit ihrer Zahl,
 	// wie bei sync, und nicht zusätzlich „prüft der Server weiter“ oder „0 Anfragen in 1 Paket“ (Fund M16).
-	if !strings.Contains(out, "Erster Abgleich: Nichts Neues.\nHinweis: "+deliver.ForeignMessage(5)+"\n") ||
-		strings.Count(out, "ältere Archivzeilen gehen nicht an den Server") != 1 || strings.Contains(out, "prüft der Server weiter") ||
-		strings.Contains(out, "Ältere Zeilen damit") ||
-		strings.Contains(out, "0 Anfragen") || strings.Contains(out, "fehlgeschlagen") {
+	if !strings.Contains(out, "First sync: Nothing new.\nNote: "+deliver.ForeignMessage(5)+"\n") ||
+		strings.Count(out, "older archive lines are not sent to the server") != 1 || strings.Contains(out, "keeps checking older lines") ||
+		strings.Contains(out, "Older lines signed with it") ||
+		strings.Contains(out, "0 requests") || strings.Contains(out, "failed") {
 		t.Fatalf("connect:\n%s", out)
 	}
 	st, _ = state.Load(data)
@@ -283,7 +283,7 @@ func TestOldLinesOfTakenKeySkippedAfterRepair(t *testing.T) {
 
 	appendTo(t, s1, newRequestLine(3)+newRequestLine(4)+newRequestLine(5))
 	code, sOut, errOut := syncRun(data, cfg)
-	if code != 0 || !strings.Contains(sOut, "Abgleich fertig: 3 Anfragen") {
+	if code != 0 || !strings.Contains(sOut, "Sync done: 3 requests") {
 		t.Fatalf("sync: Exit %d: %s%s", code, sOut, errOut)
 	}
 	// Angenommen hat der Server jede Anfrage höchstens einmal; N1 und N2 (mit k1 signiert, nie geliefert) gar nicht.
@@ -309,7 +309,7 @@ func TestOldLinesOfTakenKeySkippedAfterRepair(t *testing.T) {
 	var stat bytes.Buffer
 	runStatus(nil, &stat, data, cfg)
 	if !strings.Contains(stat.String(), deliver.ForeignMessage(5)) ||
-		strings.Contains(stat.String(), "So koppelst du neu") || strings.Contains(stat.String(), deliver.MsgSignKeyTaken) {
+		strings.Contains(stat.String(), "To pair again") || strings.Contains(stat.String(), deliver.MsgSignKeyTaken) {
 		t.Fatalf("status:\n%s", stat.String())
 	}
 	if notice := sessionStartNotice(data, cfg); strings.Contains(notice, deliver.MsgSignKeyTaken) {

@@ -34,13 +34,13 @@ func parsePredecessorAnswer(v string) (string, error) {
 		}
 	}
 	if s == "" {
-		return "", errors.New("Option --vorgaenger braucht einen Wert: gleich, neu oder spaeter.")
+		return "", errors.New("Option --vorgaenger needs a value: gleich, neu or spaeter.")
 	}
 	r := []rune(client.Clean(v))
 	if len(r) > 20 {
 		r = append(r[:20], '…')
 	}
-	return "", fmt.Errorf("Ungültiger Wert für --vorgaenger: „%s“. Erlaubt sind gleich, neu oder spaeter.", string(r))
+	return "", fmt.Errorf("Invalid value for --vorgaenger: \"%s\". Allowed: gleich, neu or spaeter.", string(r))
 }
 
 // connectCommand sind die Angaben, mit denen der Nutzer connect aufgerufen hat; aus ihnen entstehen die fertigen
@@ -81,15 +81,15 @@ type predecessorQuestionPrompt struct {
 // text ist die Frage als Text für die Ausgabe von connect ohne Auswahlfenster: Frage, je Antwort Label und Befehl.
 func (p predecessorQuestionPrompt) text() string {
 	var b strings.Builder
-	b.WriteString(p.Question + "\n\nAntworte mit einem dieser Befehle:\n")
+	b.WriteString(p.Question + "\n\nAnswer with one of these commands:\n")
 	for i, o := range p.Options {
 		fmt.Fprintf(&b, "- %s\n  %s\n", o.Label, p.commands[i])
 	}
-	b.WriteString("\nBis dahin ist nichts gekoppelt; " + codeStillValid + "\n")
+	b.WriteString("\nUntil then, nothing is paired; " + codeStillValid + "\n")
 	return b.String()
 }
 
-const codeStillValid = "der Code bleibt bis zu seinem Ablauf gültig (10 Minuten nach dem Erzeugen auf der Webseite)."
+const codeStillValid = "the code stays valid until it expires (10 minutes after it was created on the website)."
 
 // predecessorPrompt formuliert die Frage nach dem Vorgänger kurz: woher der Ordner stammt und wann A zuletzt
 // geliefert hat, bei kürzlicher Lieferung die Warnung, ein anderes Betriebssystem und ein passender
@@ -97,47 +97,47 @@ const codeStillValid = "der Code bleibt bis zu seinem Ablauf gültig (10 Minuten
 // zuerst. thisOS und thisArch sind die dieses Rechners, now die Uhrzeit für „vor … Stunden“.
 func predecessorPrompt(q *client.PredecessorQuestionError, cmd connectCommand, thisOS, thisArch string, now time.Time) predecessorQuestionPrompt {
 	a := q.Predecessor
-	name := "„" + a.Name + "“"
+	name := "\"" + a.Name + "\""
 	var b strings.Builder
-	fmt.Fprintf(&b, "Dieser Ordner stammt von %s (Gerät %d)", name, a.DeviceID)
+	fmt.Fprintf(&b, "This folder comes from %s (device ID %d)", name, a.DeviceID)
 	switch {
 	case a.LastSeenAt == nil:
-		b.WriteString(", das nie geliefert hat.\n")
+		b.WriteString(", which has never sent data.\n")
 	case a.Recent:
-		fmt.Fprintf(&b, ". %s hat %s geliefert und scheint noch in Gebrauch.\n", name, ago(now.Sub(*a.LastSeenAt)))
+		fmt.Fprintf(&b, ". %s sent data %s and seems to be still in use.\n", name, ago(now.Sub(*a.LastSeenAt)))
 	default:
-		fmt.Fprintf(&b, ", zuletzt geliefert %s.\n", ago(now.Sub(*a.LastSeenAt)))
+		fmt.Fprintf(&b, ", last sent data %s.\n", ago(now.Sub(*a.LastSeenAt)))
 	}
 	if osLabel(a.OS, a.Arch) != osLabel(thisOS, thisArch) {
-		fmt.Fprintf(&b, "%s lief auf %s, dieser Rechner läuft auf %s.\n", name, osLabel(a.OS, a.Arch), osLabel(thisOS, thisArch))
+		fmt.Fprintf(&b, "%s ran on %s, this computer runs on %s.\n", name, osLabel(a.OS, a.Arch), osLabel(thisOS, thisArch))
 	}
 	if a.SignKeyMatch {
-		fmt.Fprintf(&b, "Dieser Rechner hat den Signaturschlüssel von %s.\n", name)
+		fmt.Fprintf(&b, "This computer has the signing key of %s.\n", name)
 	}
 	if a.Recent {
-		fmt.Fprintf(&b, "Ist dieser Rechner trotzdem das alte Gerät %s?", name)
+		fmt.Fprintf(&b, "Is this computer the old device %s anyway?", name)
 	} else {
-		fmt.Fprintf(&b, "Ist dieser Rechner das alte Gerät %s?", name)
+		fmt.Fprintf(&b, "Is this computer the old device %s?", name)
 	}
 
 	labels := map[string]string{
-		client.AnswerSame:  "Ja: dieser Rechner wird " + name + ", alle Zahlen bleiben",
-		client.AnswerNew:   "Nein: eigenes Gerät, " + name + " bleibt",
-		client.AnswerLater: "Später: eigenes Gerät, auf der Webseite entscheiden",
+		client.AnswerSame:  "Yes: this computer becomes " + name + ", all numbers stay",
+		client.AnswerNew:   "No: separate device, " + name + " stays",
+		client.AnswerLater: "Later: separate device, decide on the website",
 	}
 	if a.Recent {
-		labels[client.AnswerSame] = "Ja: dieser Rechner wird " + name + ", der andere Rechner liefert dann nicht mehr"
-		labels[client.AnswerNew] = "Nein: eigenes Gerät, " + name + " liefert weiter"
+		labels[client.AnswerSame] = "Yes: this computer becomes " + name + ", the other computer then stops sending data"
+		labels[client.AnswerNew] = "No: separate device, " + name + " keeps sending data"
 	}
 	order := []string{client.AnswerSame, client.AnswerNew, client.AnswerLater}
 	switch q.Recommended {
 	case client.AnswerSame:
-		labels[client.AnswerSame] += " (empfohlen)"
+		labels[client.AnswerSame] += " (recommended)"
 	case client.AnswerNew:
-		labels[client.AnswerNew] += " (empfohlen)"
+		labels[client.AnswerNew] += " (recommended)"
 		order = []string{client.AnswerNew, client.AnswerSame, client.AnswerLater}
 	}
-	p := predecessorQuestionPrompt{Header: "Vorgänger", Question: b.String()}
+	p := predecessorQuestionPrompt{Header: "Predecessor", Question: b.String()}
 	for _, ans := range order {
 		for _, v := range predecessorAnswers {
 			if v.Answer == ans {
@@ -146,7 +146,7 @@ func predecessorPrompt(q *client.PredecessorQuestionError, cmd connectCommand, t
 			}
 		}
 	}
-	p.NotPaired = "Nicht gekoppelt, " + codeStillValid + " Zum Koppeln einen dieser Befehle eingeben:\n" + strings.Join(p.commands, "\n")
+	p.NotPaired = "Not paired, " + codeStillValid + " To pair, enter one of these commands:\n" + strings.Join(p.commands, "\n")
 	return p
 }
 
@@ -160,12 +160,12 @@ func (p predecessorQuestionPrompt) json() string {
 func ago(d time.Duration) string {
 	switch {
 	case d < time.Hour:
-		return "vor weniger als einer Stunde"
+		return "less than an hour ago"
 	case d < 48*time.Hour:
 		h := int(d / time.Hour)
-		return fmt.Sprintf("vor %d %s", h, plural(h, "Stunde", "Stunden"))
+		return fmt.Sprintf("%d %s ago", h, plural(h, "hour", "hours"))
 	}
-	return fmt.Sprintf("vor %d Tagen", int(d/(24*time.Hour)))
+	return fmt.Sprintf("%d days ago", int(d/(24*time.Hour)))
 }
 
 // osLabel nennt Betriebssystem und Architektur lesbar; unbekannte Werte bleiben, wie sie sind (bereinigt).
@@ -175,7 +175,7 @@ func osLabel(goos, arch string) string {
 		name = client.Clean(goos)
 	}
 	if name == "" {
-		name = "unbekannt"
+		name = "unknown"
 	}
 	if arch = client.Clean(arch); arch != "" {
 		name += ", " + arch

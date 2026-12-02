@@ -11,41 +11,41 @@ import (
 
 // MsgOtherDevice meldet Abgleich, status und Sessionstart, wenn dieser Ordner auf diesem Rechner nicht zur
 // Kopplung passt. Dann geht gar nichts an den Server.
-const MsgOtherDevice = "Dieser Ordner stammt von einem anderen Rechner oder einer anderen Kopplung und liefert nichts, bis du ihn neu koppelst."
+const MsgOtherDevice = "This folder comes from another computer or another pairing and sends nothing until you pair it again."
 
 // MsgNoMachine meldet status, wenn die Systemkennung des Rechners nicht lesbar ist: Geliefert wird trotzdem,
 // nur prüfen lässt sich der Rechner nicht.
-const MsgNoMachine = "Die Systemkennung dieses Rechners ist nicht lesbar; ob der Ordner von einem anderen Rechner stammt, lässt sich nicht prüfen."
+const MsgNoMachine = "This computer's system ID can't be read, so there is no way to check whether the folder comes from another computer."
 
 // MsgSignKeyMissing melden Abgleich, status und Sessionstart, wenn der private Signaturschlüssel fehlt, unbrauchbar ist
 // oder nicht zum gemerkten öffentlichen Teil passt. Dann geht nichts an den Server; erst das Koppeln erzeugt einen neuen.
-const MsgSignKeyMissing = "Signaturschlüssel fehlt, bitte neu koppeln."
+const MsgSignKeyMissing = "Signing key is missing, please pair again."
 
 // MsgServerTooOld melden Abgleich, status und Sessionstart statt MsgSignKeyMissing, wenn der Server
 // GET /api/plugin/info nicht kennt (404): Er ist älter als dieses Plugin, Neukoppeln scheitert dort. So trifft es ein
 // Gerät, das ein Plugin ohne Signaturschlüssel gekoppelt hat, bis der Betreiber den Server aktualisiert.
-const MsgServerTooOld = "Dein tokenlore-Server ist älter als dieses Plugin. Der Betreiber muss ihn aktualisieren, danach koppelst du einmal neu. Deine Zahlen warten so lange hier."
+const MsgServerTooOld = "Your tokenlore server is older than this plugin. Its operator needs to update it; after that, pair once more. Your numbers wait here until then."
 
 // MsgSignKeyTaken melden Abgleich, status und Sessionstart, wenn der Server eine Signatur keinem Schlüssel des Geräts
 // zuordnen kann (400 mit reason sign_key_unknown): Meist hat ein anderes Gerät den Schlüssel beim Koppeln übernommen,
 // weil der neueste Besitznachweis gewinnt. Erst erneutes Koppeln holt ihn zurück.
-const MsgSignKeyTaken = "Der Server kennt den Signaturschlüssel dieses Geräts nicht mehr, meist weil ein anderes Gerät ihn beim Koppeln übernommen hat; dieses Gerät liefert nichts, bis du es neu koppelst."
+const MsgSignKeyTaken = "The server no longer knows this device's signing key, usually because another device took it over when pairing; this device sends nothing until you pair it again."
 
 // ForeignMessage nennen Abgleich, connect und status, wenn n ältere Archivzeilen nicht mitgehen, weil der Server ihren
 // früheren Signaturschlüssel einem anderen Gerät zuordnet. Neue Zeilen liefert das Gerät weiter. Der Ausweg: beide
 // Geräte auf der Webseite zusammenlegen, dann gehört der Schlüssel diesem; erst das nächste Koppeln setzt
 // sign_keys_refused und geliefert.json zurück, und die Zeilen gehen mit.
 func ForeignMessage(n int) string {
-	return ForeignLead(n) + " Was davon ungeliefert ist, fehlt dort. Neue Zahlen gehen weiter. Ist das andere Gerät derselbe Rechner, lege beide auf der Webseite unter „Geräte“ zusammen und kopple danach dieses Gerät neu; dann gehen sie mit."
+	return ForeignLead(n) + " Any of them not yet sent are missing there. New numbers are still sent. If the other device is this same computer, merge both on the website under Settings → \"Devices & accounts\" and then pair this device again; then they are sent too."
 }
 
 // ForeignLead ist der erste Satz von ForeignMessage; kurz genug für die Liste der Warnungen, die Texte kürzt.
 func ForeignLead(n int) string {
-	what := fmt.Sprintf("%d ältere Archivzeilen gehen", n)
+	what := fmt.Sprintf("%d older archive lines are", n)
 	if n == 1 {
-		what = "1 ältere Archivzeile geht"
+		what = "1 older archive line is"
 	}
-	return what + " nicht an den Server, ihr früherer Signaturschlüssel gehört dort einem anderen Gerät."
+	return what + " not sent to the server; their earlier signing key belongs to another device there."
 }
 
 var errOtherDevice = errors.New(MsgOtherDevice)
@@ -74,9 +74,9 @@ func CheckDevice(configDir string, st *state.State, paired, machine string) Devi
 
 // RepairSteps nennt die Schritte zum Neukoppeln. server ist die Adresse aus der gespeicherten Verbindung.
 func RepairSteps(server string) string {
-	page := "der Webseite deines tokenlore-Servers unter „Gerät hinzufügen“"
+	page := "your tokenlore server's website under \"Add device\""
 	if s := strings.TrimRight(strings.TrimSpace(server), "/"); s != "" {
 		page = s + "/settings/add-device"
 	}
-	return fmt.Sprintf("So koppelst du neu: 1. Auf %s einen Code holen. 2. Den Befehl, den die Webseite anzeigt, hier in Claude Code einfügen.", page)
+	return fmt.Sprintf("To pair again: 1. Get a code at %s. 2. Paste the command the website shows here in Claude Code.", page)
 }

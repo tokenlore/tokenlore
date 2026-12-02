@@ -9,7 +9,7 @@ import type { Register } from 'claude-code'
 const TIMEOUT_MS = 10 * 60 * 1000
 
 export const NOT_FINISHED =
-  'tokenlore lief nicht zu Ende (nach 10 Minuten abgebrochen). Den Stand zeigt /tokenlore:status.'
+  "tokenlore didn't finish (stopped after 10 minutes). /tokenlore:status shows the current state."
 
 // Grenze für die Probe, ob sh startet: Sie läuft nur nach einem gescheiterten Aufruf und endet sofort.
 const PROBE_TIMEOUT_MS = 10 * 1000

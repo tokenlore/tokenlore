@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-var errFingerprint = errors.New("CA-Fingerabdruck fehlt oder ist ungültig")
+var errFingerprint = errors.New("CA fingerprint is missing or invalid")
 
 // ParseServerURL prüft die Server-Adresse: nur https, mit Host, ohne Benutzerteil, Query und Fragment.
 // Ein Pfad ist erlaubt (Server unter /tokenlore oder Webspace ohne Umschreibregeln unter .../index.php).
@@ -25,25 +25,25 @@ var errFingerprint = errors.New("CA-Fingerabdruck fehlt oder ist ungültig")
 func ParseServerURL(s string) (*url.URL, error) {
 	u, err := url.Parse(s)
 	if err != nil {
-		return nil, errors.New("Server-Adresse ungültig")
+		return nil, errors.New("Invalid server address")
 	}
 	switch {
 	case u.Scheme != "https":
-		return nil, errors.New("Server-Adresse muss mit https:// beginnen")
+		return nil, errors.New("Server address must start with https://")
 	case u.Opaque != "" || u.Hostname() == "":
-		return nil, errors.New("Server-Adresse ohne Host")
+		return nil, errors.New("Server address has no host")
 	case u.User != nil:
-		return nil, errors.New("Server-Adresse darf keinen Benutzerteil enthalten")
+		return nil, errors.New("Server address must not contain a user part")
 	case u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "":
-		return nil, errors.New("Server-Adresse darf keine Query und kein Fragment enthalten")
+		return nil, errors.New("Server address must not contain a query or fragment")
 	case u.RawPath != "":
 		// RawPath ist nur gesetzt, wenn die Schreibweise von der Standardkodierung abweicht (z. B. %2F).
-		return nil, errors.New("Server-Adresse: Pfad ungültig")
+		return nil, errors.New("Server address: invalid path")
 	}
 	// "." und ".." würden beim Anhängen der Aufrufpfade den Server-Pfad verlassen oder umdeuten.
 	for _, seg := range strings.Split(u.Path, "/") {
 		if seg == "." || seg == ".." {
-			return nil, errors.New("Server-Adresse: Pfad ungültig")
+			return nil, errors.New("Server address: invalid path")
 		}
 	}
 	return &url.URL{Scheme: "https", Host: u.Host, Path: strings.TrimRight(u.Path, "/")}, nil
@@ -83,7 +83,7 @@ func NormalizeFingerprint(s string) (string, error) {
 // wenn der Aufrufer ihren Fingerabdruck mit dem vom Nutzer angegebenen verglichen hat.
 func FetchCA(ctx context.Context, base *url.URL) (pemBytes []byte, cert *x509.Certificate, err error) {
 	if base == nil {
-		return nil, nil, errors.New("Server-Adresse fehlt")
+		return nil, nil, errors.New("Server address is missing")
 	}
 	tr := &http.Transport{
 		Proxy:               nil,
@@ -97,7 +97,7 @@ func FetchCA(ctx context.Context, base *url.URL) (pemBytes []byte, cert *x509.Ce
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base.String()+"/api/plugin/ca", nil)
 	if err != nil {
-		return nil, nil, errors.New("Anfrage ungültig")
+		return nil, nil, errors.New("Invalid request")
 	}
 	req.Header.Set("User-Agent", userAgent())
 	resp, err := hc.Do(req)
@@ -110,10 +110,10 @@ func FetchCA(ctx context.Context, base *url.URL) (pemBytes []byte, cert *x509.Ce
 		return nil, nil, &TransportError{Err: err}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, nil, fmt.Errorf("CA-Zertifikat nicht verfügbar (Status %d)", resp.StatusCode)
+		return nil, nil, fmt.Errorf("CA certificate not available (status %d)", resp.StatusCode)
 	}
 	if tooBig {
-		return nil, nil, errors.New("Antwort des Servers zu groß")
+		return nil, nil, errors.New("Server response too large")
 	}
 	cert, err = firstCACert(body)
 	if err != nil {
@@ -128,14 +128,14 @@ func firstCACert(data []byte) (*x509.Certificate, error) {
 		var block *pem.Block
 		block, data = pem.Decode(data)
 		if block == nil {
-			return nil, errors.New("kein CA-Zertifikat in der Antwort")
+			return nil, errors.New("no CA certificate in the response")
 		}
 		if block.Type != "CERTIFICATE" {
 			continue
 		}
 		cert, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
-			return nil, errors.New("CA-Zertifikat nicht lesbar")
+			return nil, errors.New("Could not read the CA certificate")
 		}
 		if !isValidRoot(cert, time.Now()) {
 			return nil, errNotRoot
@@ -144,7 +144,7 @@ func firstCACert(data []byte) (*x509.Certificate, error) {
 	}
 }
 
-var errNotRoot = errors.New("Zertifikat ist keine gültige Stamm-CA")
+var errNotRoot = errors.New("Certificate is not a valid root CA")
 
 // isValidRoot verlangt eine selbstsignierte, jetzt gültige CA. Gepinnt wird nur die Stamm-CA:
 // Eine gepinnte Zwischen-CA bräche, sobald Caddy sie erneuert.
@@ -161,7 +161,7 @@ func encodeCert(cert *x509.Certificate) []byte {
 
 // ErrStoredCA: Die gespeicherte CA passt nicht zum gespeicherten Fingerabdruck (fehlt, verändert oder unbrauchbar).
 // Der Aufrufer bricht ab, statt auf weniger Vertrauen auszuweichen.
-var ErrStoredCA = errors.New("Gespeicherte CA passt nicht zum gespeicherten Fingerabdruck – Gerät bitte neu koppeln mit /tokenlore:connect")
+var ErrStoredCA = errors.New("Saved CA doesn't match the saved fingerprint – please pair again with /tokenlore:connect")
 
 // CheckStoredCA prüft, dass das erste Stammzertifikat in caPEM genau den Fingerabdruck fp hat (beide normalisiert).
 // Es gibt nie still auf System-Zertifikate zurück: Wer gepinnt gekoppelt hat, bleibt gepinnt.
@@ -172,7 +172,7 @@ func CheckStoredCA(caPEM []byte, fp string) error {
 	}
 	cert, err := firstCACert(caPEM)
 	if err != nil {
-		return fmt.Errorf("gespeicherte CA unbrauchbar: %w", err)
+		return fmt.Errorf("saved CA is unusable: %w", err)
 	}
 	if Fingerprint(cert.Raw) != want {
 		return ErrStoredCA

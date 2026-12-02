@@ -86,7 +86,7 @@ func TestPluginConnectHasNoMoveOrSecondComputer(t *testing.T) {
 			t.Errorf("connect.md nennt %q", bad)
 		}
 	}
-	if h := hintRe.FindStringSubmatch(strings.ReplaceAll(s, "\r\n", "\n")); h == nil || !strings.Contains(h[1], "[--name <gerätename>]") {
+	if h := hintRe.FindStringSubmatch(strings.ReplaceAll(s, "\r\n", "\n")); h == nil || !strings.Contains(h[1], "[--name <device-name>]") {
 		t.Errorf("argument-hint %q", h)
 	}
 }

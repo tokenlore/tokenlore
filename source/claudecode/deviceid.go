@@ -154,7 +154,7 @@ func EnsureIdentity(configDir string, copy *state.Identity, machine string) (sta
 	missing := errors.Is(err, fs.ErrNotExist)
 	if err != nil && !missing {
 		// Nicht lesbar (Rechte, Sperre): nichts anfassen, sonst entstünde eine zweite Kennung.
-		return state.Identity{}, 0, fmt.Errorf("Kennungsdatei nicht lesbar: %w", err)
+		return state.Identity{}, 0, fmt.Errorf("Could not read the ID file: %w", err)
 	}
 	if !missing {
 		if id, ok := parseIdentity(b); ok {
@@ -164,7 +164,7 @@ func EnsureIdentity(configDir string, copy *state.Identity, machine string) (sta
 	if copy != nil {
 		if id, ok := normalizeIdentity(*copy); ok {
 			if err := WriteIdentity(configDir, id); err != nil {
-				return state.Identity{}, 0, fmt.Errorf("Kennungsdatei nicht geschrieben: %w", err)
+				return state.Identity{}, 0, fmt.Errorf("Could not write the ID file: %w", err)
 			}
 			return id, IdentityFromCopy, nil
 		}
@@ -172,7 +172,7 @@ func EnsureIdentity(configDir string, copy *state.Identity, machine string) (sta
 	origin := IdentityNew
 	if !missing {
 		if err := keepBroken(configDir); err != nil {
-			return state.Identity{}, 0, fmt.Errorf("Kaputte Kennungsdatei nicht beiseitegelegt: %w", err)
+			return state.Identity{}, 0, fmt.Errorf("Could not move the broken ID file aside: %w", err)
 		}
 		origin = IdentityNewForBroken
 	}
@@ -184,7 +184,7 @@ func EnsureIdentity(configDir string, copy *state.Identity, machine string) (sta
 	}
 	id := state.Identity{ID: newID, Machine: machine}
 	if err := WriteIdentity(configDir, id); err != nil {
-		return state.Identity{}, 0, fmt.Errorf("Kennungsdatei nicht geschrieben: %w", err)
+		return state.Identity{}, 0, fmt.Errorf("Could not write the ID file: %w", err)
 	}
 	return id, origin, nil
 }
@@ -202,7 +202,7 @@ func keepBroken(configDir string) error {
 			return os.Rename(src, dst)
 		}
 	}
-	return errors.New("zu viele kaputte Kennungsdateien")
+	return errors.New("too many broken ID files")
 }
 
 // MachineConflict meldet, dass die Kennungsdatei von einem anderen Rechner stammt (kopierter

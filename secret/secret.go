@@ -21,14 +21,14 @@ const (
 	fileName = "device.key"
 )
 
-var ErrNotFound = errors.New("Geräteschlüssel nicht gefunden")
+var ErrNotFound = errors.New("Device key not found")
 
 // errAbsent meldet intern einen fehlenden Eintrag oder eine fehlende Datei; Load und LoadSignKey übersetzen ihn.
-var errAbsent = errors.New("nicht vorhanden")
+var errAbsent = errors.New("not present")
 
 var (
-	errBadKey      = errors.New("Geräteschlüssel hat ein ungültiges Format")
-	errKeyMismatch = errors.New("Geräteschlüssel passt nicht zur Verbindung")
+	errBadKey      = errors.New("Device key has an invalid format")
+	errKeyMismatch = errors.New("Device key doesn't match the connection")
 )
 
 // keyringUser bindet den Eintrag an das Datenverzeichnis, damit eine zweite Instanz (anderes
@@ -70,7 +70,7 @@ func Save(dataDir, key string) (kind, keySum string, err error) {
 		}
 	}
 	if err := saveFile(dataDir, fileName, key); err != nil {
-		return "", "", fmt.Errorf("Geräteschlüssel speichern: %w", err)
+		return "", "", fmt.Errorf("saving device key: %w", err)
 	}
 	if useKeyring {
 		// Ein älterer, womöglich noch gültiger Schlüssel unter demselben Eintrag soll nicht liegen bleiben,
@@ -91,7 +91,7 @@ func Load(dataDir, kind, keySum string) (string, error) {
 	case KindFile:
 		key, err = loadFile(dataDir, fileName)
 	default:
-		return "", fmt.Errorf("unbekannte Schlüsselablage %q", kind)
+		return "", fmt.Errorf("unknown key storage %q", kind)
 	}
 	if errors.Is(err, errAbsent) {
 		return "", ErrNotFound
@@ -113,7 +113,7 @@ func Load(dataDir, kind, keySum string) (string, error) {
 // Schlüsselspeicher zählt nur, wenn kind ihn als Ablage nennt; sonst (kein Schlüsselspeicher da) wird er ignoriert.
 func Remove(dataDir, kind string) error {
 	if kind != KindKeyring && kind != KindFile {
-		return fmt.Errorf("unbekannte Schlüsselablage %q", kind)
+		return fmt.Errorf("unknown key storage %q", kind)
 	}
 	krErr := keyringDelete(keyringUser(dataDir))
 	fileErr := removeFile(dataDir, fileName)

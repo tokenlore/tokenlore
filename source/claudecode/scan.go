@@ -113,7 +113,7 @@ func (c *ClaudeCode) Scan(ctx context.Context, st *state.State) (source.ScanResu
 		res.CurrentAccountID, res.CurrentEmail = login.AccountID, login.Email
 	}
 	if loginErr != nil {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("angemeldetes Konto nicht lesbar: %v", loginErr))
+		res.Warnings = append(res.Warnings, fmt.Sprintf("signed-in account not readable: %v", loginErr))
 	}
 	for _, f := range files {
 		if err := ctx.Err(); err != nil {
@@ -121,7 +121,7 @@ func (c *ClaudeCode) Scan(ctx context.Context, st *state.State) (source.ScanResu
 		}
 		fr, err := c.scanFile(f, st, next, owners)
 		if err != nil {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: nicht lesbar (%v)", f.Rel, errors.Unwrap(err)))
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: not readable (%v)", f.Rel, errors.Unwrap(err)))
 			continue
 		}
 		res.Warnings = append(res.Warnings, fr.warnings...)
@@ -153,7 +153,7 @@ func (c *ClaudeCode) Scan(ctx context.Context, st *state.State) (source.ScanResu
 	}
 	ic, err := CheckIdentity(c.ConfigDir, st.Identity, c.PairedIdentity)
 	if err != nil {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("Kennungsdatei %s nicht lesbar: %v", IdentityFile, err))
+		res.Warnings = append(res.Warnings, fmt.Sprintf("ID file %s not readable: %v", IdentityFile, err))
 	}
 	res.IdentityChanged = ic.Changed
 	if err == nil && ic.Known && !ic.Changed {
@@ -184,7 +184,7 @@ func (c *ClaudeCode) scanFile(f sessionFile, st, next *state.State, owners map[s
 	full := filepath.Join(c.ConfigDir, filepath.FromSlash(f.Rel))
 	fh, err := os.Open(full)
 	if err != nil {
-		return fr, fmt.Errorf("öffnen: %w", err)
+		return fr, fmt.Errorf("open: %w", err)
 	}
 	defer fh.Close()
 	info, err := fh.Stat()
@@ -206,7 +206,7 @@ func (c *ClaudeCode) scanFile(f sessionFile, st, next *state.State, owners map[s
 		}
 	}
 	if _, err := fh.Seek(start, io.SeekStart); err != nil {
-		return fr, fmt.Errorf("springen: %w", err)
+		return fr, fmt.Errorf("seek: %w", err)
 	}
 
 	var (
@@ -231,7 +231,7 @@ func (c *ClaudeCode) scanFile(f sessionFile, st, next *state.State, owners map[s
 		end = pos
 		l, perr := parseLine(b)
 		if perr != nil {
-			fr.warnings = append(fr.warnings, fmt.Sprintf("%s: unlesbare Zeile bei Byte %d übersprungen", f.Rel, lineStart))
+			fr.warnings = append(fr.warnings, fmt.Sprintf("%s: skipped unreadable line at byte %d", f.Rel, lineStart))
 			continue
 		}
 		if l.SessionID != "" {
@@ -290,7 +290,7 @@ func (c *ClaudeCode) scanFile(f sessionFile, st, next *state.State, owners map[s
 	headLen := int(min(int64(headMax), size))
 	sum, err := headSum(fh, headLen)
 	if err != nil {
-		return fr, fmt.Errorf("prüfsumme: %w", err)
+		return fr, fmt.Errorf("checksum: %w", err)
 	}
 	next.Files[f.Rel] = state.FileMark{Offset: offset, End: end, HeadLen: headLen, HeadSum: sum}
 
@@ -329,7 +329,7 @@ func (c *ClaudeCode) scanFile(f sessionFile, st, next *state.State, owners map[s
 		fr.lines = append(fr.lines, l)
 	}
 	if invalid > 0 {
-		fr.warnings = append(fr.warnings, fmt.Sprintf("%s: %d ungültige Anfrage(n) ausgelassen", f.Rel, invalid))
+		fr.warnings = append(fr.warnings, fmt.Sprintf("%s: skipped %d invalid request(s)", f.Rel, invalid))
 	}
 	return fr, nil
 }

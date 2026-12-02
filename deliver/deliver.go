@@ -23,35 +23,69 @@ const maxRetries = 3
 const (
 	// msgUnauthorized, MsgRepaired, MsgRevoked und MsgUnknownKey sind die Meldungen zu einem 401 (protocol/doc.md,
 	// „Liefern“). Die Schritte zum Neukoppeln hängen status und Sessionstart mit RepairSteps an.
-	msgUnauthorized = "Gerät gesperrt oder Schlüssel ungültig, bitte neu koppeln."
-	MsgRepaired     = "Dieses Gerät wurde anderswo neu gekoppelt, der Schlüssel hier gilt nicht mehr. Soll dieser Rechner weiter liefern, kopple ihn neu."
-	MsgRevoked      = "Dieses Gerät ist auf dem Server gesperrt. Soll es wieder liefern, kopple es neu."
-	MsgUnknownKey   = "Der Server kennt den Schlüssel dieses Geräts nicht, bitte neu koppeln."
-	msgBusy         = "Server ausgelastet, nächster Versuch beim nächsten Sessionstart"
-	msgTimeout      = "Zeitgrenze erreicht, nächster Versuch beim nächsten Sessionstart"
-	msgNotPaired    = "Nicht gekoppelt – erst /tokenlore:connect ausführen"
+	msgUnauthorized = "Device revoked or key invalid, please pair again."
+	MsgRepaired     = "This device was paired again elsewhere; the key here is no longer valid. If this computer should keep sending data, pair it again."
+	MsgRevoked      = "This device was revoked on the server. If it should send data again, pair it again."
+	MsgUnknownKey   = "The server doesn't know this device's key, please pair again."
+	msgBusy         = "Server is busy, next try at the next session start"
+	msgTimeout      = "Time limit reached, next try at the next session start"
+	msgNotPaired    = "Not paired – run /tokenlore:connect first"
 )
 
 var errNotPaired = errors.New(msgNotPaired)
 
 // outdatedPrefix beginnt jede Meldung zu einem 426; IsOutdatedMessage erkennt sie daran im Status wieder.
 const (
-	outdatedPrefix = "Bitte tokenlore "
-	updateSteps    = "claude plugin marketplace update tokenlore, dann claude plugin update tokenlore@tokenlore, danach /reload-plugins."
+	outdatedPrefix = "Please update tokenlore"
+	updateSteps    = "claude plugin marketplace update tokenlore, then claude plugin update tokenlore@tokenlore, then /reload-plugins."
 )
 
 // OutdatedMessage ist die Meldung zu einem 426 (protocol/doc.md, „Mindestversion“): Mindestversion und der Befehl zum
 // Aktualisieren. min ist leer, wenn der Server keine gültige nennt. Connect, Abgleich, status und Sessionstart zeigen sie.
 func OutdatedMessage(min string) string {
 	if min == "" {
-		return outdatedPrefix + "aktualisieren: " + updateSteps
+		return outdatedPrefix + ": " + updateSteps
 	}
-	return outdatedPrefix + "auf mindestens " + min + " aktualisieren: " + updateSteps
+	return outdatedPrefix + " to at least " + min + ": " + updateSteps
 }
 
-// IsOutdatedMessage meldet, ob s eine Meldung von OutdatedMessage ist (etwa der letzte Fehler im Status).
+// IsOutdatedMessage meldet, ob s eine Meldung von OutdatedMessage ist (etwa der letzte Fehler im Status), auch in der
+// deutschen Fassung älterer Versionen.
 func IsOutdatedMessage(s string) bool {
+	s = CurrentMessage(s)
 	return strings.HasPrefix(s, outdatedPrefix) && strings.HasSuffix(s, updateSteps)
+}
+
+// Deutsche Fassungen von Meldungen, die Versionen vor der englischen Ausgabe im Status gespeichert haben. Bis zum
+// nächsten Abgleich kann der letzte Fehler noch eine davon sein.
+const (
+	legacyOutdatedPrefix = "Bitte tokenlore "
+	legacyOutdatedMin    = "auf mindestens "
+	legacyUpdateSteps    = "aktualisieren: claude plugin marketplace update tokenlore, dann claude plugin update tokenlore@tokenlore, danach /reload-plugins."
+)
+
+var legacyMessages = map[string]string{
+	"Dieser Ordner stammt von einem anderen Rechner oder einer anderen Kopplung und liefert nichts, bis du ihn neu koppelst.": MsgOtherDevice,
+	"Signaturschlüssel fehlt, bitte neu koppeln.": MsgSignKeyMissing,
+	"Dein tokenlore-Server ist älter als dieses Plugin. Der Betreiber muss ihn aktualisieren, danach koppelst du einmal neu. Deine Zahlen warten so lange hier.":                          MsgServerTooOld,
+	"Der Server kennt den Signaturschlüssel dieses Geräts nicht mehr, meist weil ein anderes Gerät ihn beim Koppeln übernommen hat; dieses Gerät liefert nichts, bis du es neu koppelst.": MsgSignKeyTaken,
+}
+
+// CurrentMessage gibt zu einer gespeicherten deutschen Meldung älterer Versionen die heutige zurück, sonst s.
+func CurrentMessage(s string) string {
+	if m, ok := legacyMessages[s]; ok {
+		return m
+	}
+	if rest, ok := strings.CutPrefix(s, legacyOutdatedPrefix); ok && strings.HasSuffix(rest, legacyUpdateSteps) {
+		rest = strings.TrimSuffix(rest, legacyUpdateSteps)
+		if rest == "" {
+			return OutdatedMessage("")
+		}
+		if min, ok := strings.CutPrefix(rest, legacyOutdatedMin); ok && strings.HasSuffix(min, " ") && len(min) > 1 {
+			return OutdatedMessage(strings.TrimSuffix(min, " "))
+		}
+	}
+	return s
 }
 
 // Sender liefert ein fertiges Paket aus (in Betrieb *client.Client).
@@ -129,7 +163,7 @@ func Run(ctx context.Context, d Deps) (Report, error) {
 	}
 	st, err := state.Load(d.DataDir)
 	if err != nil {
-		return fail(fmt.Errorf("Merkzettel nicht lesbar: %w", err))
+		return fail(fmt.Errorf("Could not read the state file: %w", err))
 	}
 	// Passt dieser Ordner auf diesem Rechner nicht zur Kopplung, geht gar nichts.
 	if CheckDevice(d.ConfigDir, st, d.Identity, d.Machine).Mismatch {
@@ -166,13 +200,13 @@ func Run(ctx context.Context, d Deps) (Report, error) {
 	stat.Warnings = cleanAll(lastN(warnings, 20))
 	rep.Warnings = len(warnings)
 	if err != nil {
-		return fail(fmt.Errorf("Archiv nicht geschrieben: %w", err))
+		return fail(fmt.Errorf("Could not write the archive: %w", err))
 	}
 	// Was gelesen ist, steht jetzt im Archiv: Lesestände, Kennungskopie und der Merker archiv_angelegt gelten ab hier,
 	// auch wenn die Lieferung danach scheitert. Geliefert wird nur noch aus dem Archiv.
 	res.Next.ArchiveCreated = true
 	if err := res.Next.Save(d.DataDir); err != nil {
-		return fail(fmt.Errorf("Merkzettel nicht gespeichert: %w", err))
+		return fail(fmt.Errorf("Could not save the state file: %w", err))
 	}
 	if recreated {
 		stat.ArchiveRecreated = now()
@@ -181,7 +215,7 @@ func Run(ctx context.Context, d Deps) (Report, error) {
 	// Sitzung → Konto geht hier. Scheitert das, bleibt es eine Warnung; der Abgleich läuft weiter. Die Kennungsdatei
 	// schreibt der Abgleich nie, ihre alten Felder räumt connect auf.
 	if err := state.RemoveOldFiles(d.DataDir); err != nil {
-		warnings = append(warnings, fmt.Sprintf("Alte Datei %s nicht entfernt: %v", state.OldSessionLog, err))
+		warnings = append(warnings, fmt.Sprintf("Could not remove old file %s: %v", state.OldSessionLog, err))
 	}
 
 	// Lehnt der Server eine Zeile ab, weil er ihren früheren Signaturschlüssel einem anderen Gerät zuordnet, merkt
@@ -215,7 +249,7 @@ func Run(ctx context.Context, d Deps) (Report, error) {
 		}
 		if dl.NothingNew {
 			if err := dl.SkipDamaged(); err != nil {
-				return fail(fmt.Errorf("%s nicht gespeichert: %w", archive.DeliveredFile, err))
+				return fail(fmt.Errorf("Could not save %s: %w", archive.DeliveredFile, err))
 			}
 			rep.NothingNew = rep.Parts == 0
 			rep.Foreign, rep.Held = dl.done.Foreign-foreignBase, dl.Held
@@ -235,7 +269,7 @@ func Run(ctx context.Context, d Deps) (Report, error) {
 				if key := foreignKey(err, p, res.Next); key != "" && round <= len(res.Next.SignPublicKeysPrevious) {
 					res.Next.SignKeysRefused = append(res.Next.SignKeysRefused, key)
 					if err := res.Next.Save(d.DataDir); err != nil {
-						return fail(fmt.Errorf("Merkzettel nicht gespeichert: %w", err))
+						return fail(fmt.Errorf("Could not save the state file: %w", err))
 					}
 					retry = true
 					break
@@ -244,7 +278,7 @@ func Run(ctx context.Context, d Deps) (Report, error) {
 			}
 			newDays, err := dl.Accepted(k, r)
 			if err != nil {
-				return fail(fmt.Errorf("%s nicht gespeichert: %w", archive.DeliveredFile, err))
+				return fail(fmt.Errorf("Could not save %s: %w", archive.DeliveredFile, err))
 			}
 			rep.Parts++
 			rep.Requests += len(p.Requests)
@@ -340,18 +374,18 @@ func message(err error, key string) string {
 	case errors.As(err, &rej) && rej.Reason == client.ReasonSignKeyUnknown:
 		s = MsgSignKeyTaken
 	case errors.As(err, &rej):
-		s = "Server lehnt Paket ab"
+		s = "Server rejected the batch"
 		switch {
 		case rej.Path != "" && rej.Msg != "":
 			s += ": " + rej.Path + ": " + rej.Msg
 		case rej.Path != "" || rej.Msg != "":
 			s += ": " + rej.Path + rej.Msg
 		default:
-			s += fmt.Sprintf(" (Status %d)", rej.Status)
+			s += fmt.Sprintf(" (status %d)", rej.Status)
 		}
 		// Ein abgelehnter Zeitpunkt liegt fast immer an einer falsch gehenden Uhr dieses Geräts.
 		if strings.HasSuffix(rej.Path, ".ts") {
-			s += " – Systemuhr prüfen"
+			s += " – check the system clock"
 		}
 	case errors.As(err, &retry):
 		s = msgBusy
@@ -386,9 +420,9 @@ func scrubKey(s, key string) string {
 	if key == "" {
 		return s
 	}
-	s = strings.ReplaceAll(s, key, "[Schlüssel]")
+	s = strings.ReplaceAll(s, key, "[key]")
 	if r := strings.TrimPrefix(key, "tl_dk_"); r != "" {
-		s = strings.ReplaceAll(s, r, "[Schlüssel]")
+		s = strings.ReplaceAll(s, r, "[key]")
 	}
 	return s
 }

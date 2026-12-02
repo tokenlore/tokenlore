@@ -40,13 +40,13 @@ var TSPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2
 // now ist die Uhr des Prüfenden.
 func ValidateRequestLine(l RequestLine, now time.Time) error {
 	if l.Kind != KindRequest {
-		return errors.New("kind ist nicht request")
+		return errors.New("kind is not request")
 	}
 	if err := checkHead(l.RequestID, l.MessageID, l.SessionID, l.TS, l.UTCOffsetMin, now); err != nil {
 		return err
 	}
 	if !ModelPattern.MatchString(l.Model) {
-		return errors.New("model ungültig")
+		return errors.New("model invalid")
 	}
 	if err := firstErr(
 		checkOptional(IDPattern, [2]string{"uuid", l.UUID}, [2]string{"parent_uuid", l.ParentUUID},
@@ -64,15 +64,15 @@ func ValidateRequestLine(l RequestLine, now time.Time) error {
 		return err
 	}
 	if len(l.Tools) > MaxTools {
-		return fmt.Errorf("mehr als %d Werkzeuge", MaxTools)
+		return fmt.Errorf("more than %d tools", MaxTools)
 	}
 	for name, n := range l.Tools {
 		if !ToolPattern.MatchString(name) || n < 1 || n > MaxCountPerField {
-			return errors.New("Werkzeug ungültig")
+			return errors.New("tool invalid")
 		}
 	}
 	if l.Usage == nil {
-		return errors.New("usage fehlt")
+		return errors.New("usage missing")
 	}
 	n := 0
 	if err := checkUsage(l.Usage, 1, &n); err != nil {
@@ -83,10 +83,10 @@ func ValidateRequestLine(l RequestLine, now time.Time) error {
 	}
 	b, err := MarshalLine(l)
 	if err != nil {
-		return fmt.Errorf("Zeile nicht schreibbar: %w", err)
+		return fmt.Errorf("line not encodable: %w", err)
 	}
 	if len(b) > MaxLineBytes {
-		return fmt.Errorf("Zeile länger als %d Byte", MaxLineBytes)
+		return fmt.Errorf("line longer than %d bytes", MaxLineBytes)
 	}
 	return nil
 }
@@ -96,7 +96,7 @@ func ValidateRequestLine(l RequestLine, now time.Time) error {
 // Länger als MaxLineBytes kann die Zeile in ihren Grenzen nicht werden.
 func ValidateErrorLine(e ErrorLine, now time.Time) error {
 	if e.Kind != KindError {
-		return errors.New("kind ist nicht error")
+		return errors.New("kind is not error")
 	}
 	return firstErr(
 		checkHead(e.RequestID, e.MessageID, e.SessionID, e.TS, e.UTCOffsetMin, now),
@@ -135,25 +135,25 @@ func NeedsRequestDetails(z string) bool {
 // checkHead prüft die Pflichtfelder, die Anfrage- und Fehlerzeile gemeinsam haben.
 func checkHead(requestID, messageID, sessionID string, ts time.Time, utcOffsetMin int, now time.Time) error {
 	if !IDPattern.MatchString(messageID) {
-		return errors.New("message_id ungültig")
+		return errors.New("message_id invalid")
 	}
 	if requestID != "" && !IDPattern.MatchString(requestID) {
-		return errors.New("request_id ungültig")
+		return errors.New("request_id invalid")
 	}
 	if !IDPattern.MatchString(sessionID) {
-		return errors.New("session_id ungültig")
+		return errors.New("session_id invalid")
 	}
 	if !TSPattern.MatchString(ts.Format(time.RFC3339Nano)) {
-		return errors.New("ts nicht in UTC")
+		return errors.New("ts not in UTC")
 	}
 	if ts.Before(Earliest) {
-		return errors.New("ts vor 2024")
+		return errors.New("ts before 2024")
 	}
 	if ts.After(now.Add(MaxFutureSkew)) {
-		return errors.New("ts liegt in der Zukunft")
+		return errors.New("ts is in the future")
 	}
 	if utcOffsetMin < -MaxUTCOffsetMin || utcOffsetMin > MaxUTCOffsetMin {
-		return errors.New("utc_offset_min außerhalb ±14 h")
+		return errors.New("utc_offset_min outside ±14 h")
 	}
 	return nil
 }
@@ -162,7 +162,7 @@ func checkHead(requestID, messageID, sessionID string, ts time.Time, utcOffsetMi
 func checkOptional(p *regexp.Regexp, fields ...[2]string) error {
 	for _, f := range fields {
 		if f[1] != "" && !p.MatchString(f[1]) {
-			return errors.New(f[0] + " ungültig")
+			return errors.New(f[0] + " invalid")
 		}
 	}
 	return nil
@@ -171,7 +171,7 @@ func checkOptional(p *regexp.Regexp, fields ...[2]string) error {
 // checkRange prüft eine optionale Zahl: nil (fehlt) oder in lo – hi.
 func checkRange(name string, v *int64, lo, hi int64) error {
 	if v != nil && (*v < lo || *v > hi) {
-		return errors.New(name + " außerhalb des Bereichs")
+		return errors.New(name + " out of range")
 	}
 	return nil
 }
@@ -189,13 +189,13 @@ func firstErr(errs ...error) error {
 // ValidateSession prüft eine Sitzung.
 func ValidateSession(s Session) error {
 	if !IDPattern.MatchString(s.SessionID) {
-		return errors.New("session_id ungültig")
+		return errors.New("session_id invalid")
 	}
 	if s.CCVersion != "" && !VersionPattern.MatchString(s.CCVersion) {
-		return errors.New("cc_version ungültig")
+		return errors.New("cc_version invalid")
 	}
 	if s.AccountID != "" && !IDPattern.MatchString(s.AccountID) {
-		return errors.New("account_id ungültig")
+		return errors.New("account_id invalid")
 	}
 	return nil
 }
@@ -203,20 +203,20 @@ func ValidateSession(s Session) error {
 // ValidateAccount prüft ein Konto. Bei "off" darf keine Adresse mitkommen.
 func ValidateAccount(a Account) error {
 	if !IDPattern.MatchString(a.AccountID) {
-		return errors.New("account_id ungültig")
+		return errors.New("account_id invalid")
 	}
 	switch a.EmailMode {
 	case EmailOff:
 		if a.Email != "" {
-			return errors.New("Adresse trotz email_mode off")
+			return errors.New("address despite email_mode off")
 		}
 	case EmailShort, EmailFull:
 		if a.Email != "" && (len(a.Email) > MaxEmailLen || !strings.Contains(a.Email, "@") ||
 			hasControl(a.Email) || HasSpoofRune(a.Email) || strings.ContainsAny(a.Email, " <>\"")) {
-			return errors.New("Adresse ungültig")
+			return errors.New("address invalid")
 		}
 	default:
-		return errors.New("email_mode ungültig")
+		return errors.New("email_mode invalid")
 	}
 	return nil
 }
@@ -241,22 +241,22 @@ func ValidateDevice(d DeviceInfo) error {
 	switch d.OS {
 	case "windows", "linux", "darwin":
 	default:
-		return errors.New("device.os nicht erlaubt")
+		return errors.New("device.os not allowed")
 	}
 	switch d.Arch {
 	case "amd64", "arm64":
 	default:
-		return errors.New("device.arch nicht erlaubt")
+		return errors.New("device.arch not allowed")
 	}
 	// "Local" würde die Zeitzone des Servers statt der des Geräts meinen.
 	if d.TZ == "" || len(d.TZ) > MaxTZLen || d.TZ == "Local" {
-		return errors.New("device.tz ungültig")
+		return errors.New("device.tz invalid")
 	}
 	if _, err := time.LoadLocation(d.TZ); err != nil {
-		return errors.New("device.tz unbekannte Zeitzone")
+		return errors.New("device.tz unknown time zone")
 	}
 	if !VersionPattern.MatchString(d.PluginVersion) {
-		return errors.New("device.plugin_version ungültig")
+		return errors.New("device.plugin_version invalid")
 	}
 	return nil
 }
@@ -267,10 +267,10 @@ var legacyDatePattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 // Zukunft liegen (der Server lässt es dann nur bis heute wirken).
 func ValidateCompleteBefore(s string) error {
 	if !legacyDatePattern.MatchString(s) {
-		return errors.New("legacy_complete_before: Format YYYY-MM-DD erwartet")
+		return errors.New("legacy_complete_before: expected format YYYY-MM-DD")
 	}
 	if _, err := time.Parse("2006-01-02", s); err != nil {
-		return errors.New("legacy_complete_before: kein gültiges Datum")
+		return errors.New("legacy_complete_before: not a valid date")
 	}
 	return nil
 }
@@ -278,16 +278,16 @@ func ValidateCompleteBefore(s string) error {
 // checkLegacyDate lässt Tage von 2024-01-01 bis einschließlich morgen (UTC) zu; morgen wegen Zeitzonen.
 func checkLegacyDate(s string, now time.Time) error {
 	if !legacyDatePattern.MatchString(s) {
-		return errors.New("date: Format YYYY-MM-DD erwartet")
+		return errors.New("date: expected format YYYY-MM-DD")
 	}
 	t, err := time.Parse("2006-01-02", s)
 	if err != nil {
-		return errors.New("date: kein gültiges Datum")
+		return errors.New("date: not a valid date")
 	}
 	n := now.UTC()
 	latest := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
 	if t.Before(Earliest) || t.After(latest) {
-		return errors.New("date: außerhalb des erlaubten Zeitraums")
+		return errors.New("date: outside the allowed period")
 	}
 	return nil
 }

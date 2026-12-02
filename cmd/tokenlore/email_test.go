@@ -41,16 +41,16 @@ func TestEmailShowsNoAddress(t *testing.T) {
 		want   []string
 		never  []string
 	}{
-		{"Terminal", noEnv, []string{"E-Mail-Stufe: Aus (off)", "acc-9", "aus der Anmeldung im Terminal", "Adresse bekannt"},
+		{"Terminal", noEnv, []string{"Email level: Off (off)", "acc-9", "from the sign-in in the terminal", "address known"},
 			[]string{"max@", "ma…", "beispiel.de"}},
-		{"Desktop-App", appEnv, []string{"acc-app", "aus der Desktop-App", "Adresse bekannt"},
+		{"Desktop-App", appEnv, []string{"acc-app", "from the desktop app", "address known"},
 			[]string{"erika", "er…", "beispiel.de", "acc-9"}},
 	} {
 		var out bytes.Buffer
 		if code := runEmail(nil, &out, data, cj, tc.getenv); code != 0 {
 			t.Fatalf("%s: Exit %d: %s", tc.name, code, out.String())
 		}
-		for _, w := range append(tc.want, "Ändern mit: /tokenlore:email off|short|full") {
+		for _, w := range append(tc.want, "Change it with: /tokenlore:email off|short|full") {
 			if !strings.Contains(out.String(), w) {
 				t.Errorf("%s: ohne %q:\n%s", tc.name, w, out.String())
 			}
@@ -97,7 +97,7 @@ func TestEmailSet(t *testing.T) {
 	if code := runEmail([]string{"short"}, &out, data, cj, noEnv); code != 0 {
 		t.Fatalf("Exit %d", code)
 	}
-	if !strings.Contains(out.String(), "Kurz (short)") {
+	if !strings.Contains(out.String(), "Short (short)") {
 		t.Fatalf("Meldung: %s", out.String())
 	}
 	st, _ := state.Load(data)

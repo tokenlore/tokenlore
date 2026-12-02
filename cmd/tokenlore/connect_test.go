@@ -130,7 +130,7 @@ func newFakeServerHost(t *testing.T, host string) *fakeServer {
 		}
 		if json.Unmarshal(body, &pr) != nil || !protocol.VerifyPairProof(pr.Pub, f.serverID, pr.Code, pr.Proof) {
 			w.WriteHeader(http.StatusBadRequest)
-			io.WriteString(w, `{"error":"Besitznachweis des Signaturschlüssels fehlt oder passt nicht","path":"sign_public_key_proof"}`)
+			io.WriteString(w, `{"error":"Proof of possession for the signing key is missing or does not match","path":"sign_public_key_proof"}`)
 			return
 		}
 		id := f.deviceID
@@ -163,7 +163,7 @@ func newFakeServerHost(t *testing.T, host string) *fakeServer {
 			if path := f.unknownSignPath(b); path != "" {
 				f.mu.Unlock()
 				w.WriteHeader(http.StatusBadRequest)
-				io.WriteString(w, `{"error":"Signatur passt zu keinem Schlüssel des Geräts","path":"`+path+`","reason":"sign_key_unknown"}`)
+				io.WriteString(w, `{"error":"signature matches none of the device's signing keys","path":"`+path+`","reason":"sign_key_unknown"}`)
 				return
 			}
 		}
@@ -381,7 +381,7 @@ func TestConnectWithCARejectsEmptyPairFingerprint(t *testing.T) {
 	f := newFakeServer(t)
 	f.pairEmptyFP = true
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 1 || !strings.Contains(out, "Server bestätigt einen anderen CA-Fingerabdruck") {
+	if code != 1 || !strings.Contains(out, "The server confirms a different CA fingerprint") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -410,7 +410,7 @@ func TestConnectWrongCARefuses(t *testing.T) {
 	f := newFakeServer(t)
 	other := client.Fingerprint(testpki.NewRoot(t).DER())
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", other)
-	if code != 1 || !strings.Contains(out, "Fingerabdruck stimmt nicht") {
+	if code != 1 || !strings.Contains(out, "Fingerprint doesn't match") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -523,7 +523,7 @@ func TestConnectSuccess(t *testing.T) {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	// Die Zeile zum ersten Abgleich gleicht der von sync (Fund M16).
-	if out != "Verbunden mit "+f.srv.URL+" als „Testgerät“ (Gerät 7).\nErster Abgleich: 1 Anfrage in 1 Paket. 2 Tage aus der Vorgeschichte. 1 Warnung (Texte: /tokenlore:status --warnings).\n" {
+	if out != "Connected to "+f.srv.URL+" as \"Testgerät\" (device ID 7).\nFirst sync: 1 request in 1 batch. 2 days from earlier history. 1 warning (show them with: /tokenlore:status --warnings).\n" {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 	conn, ok, err := state.LoadConnection(data)
@@ -669,7 +669,7 @@ func TestReconnectReplacesOldConnection(t *testing.T) {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	code, out := connect(t, data, cfg, f.srv.URL, "654321", "--ca", f.fingerprint(), "--name", "y")
-	if code != 0 || !strings.Contains(out, "Das alte Gerät bleibt auf dem Server, bis du es dort sperrst.") {
+	if code != 0 || !strings.Contains(out, "The old device stays on the server until you revoke it there.") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	conn, _, _ := state.LoadConnection(data)
@@ -683,7 +683,7 @@ func TestConnectFirstSyncFailureKeepsConnection(t *testing.T) {
 	f := newFakeServer(t)
 	f.ingestCode = http.StatusInternalServerError
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 0 || !strings.Contains(out, "Erster Abgleich fehlgeschlagen") {
+	if code != 0 || !strings.Contains(out, "First sync failed") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	if _, ok, _ := state.LoadConnection(data); !ok {
@@ -702,7 +702,7 @@ func TestDisconnect(t *testing.T) {
 	if code := runDisconnect(&out, data); code != 0 {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
-	if !strings.Contains(strings.ToLower(out.String()), "sperre das gerät") {
+	if !strings.Contains(strings.ToLower(out.String()), "revoke the device") {
 		t.Fatalf("Ausgabe ohne Hinweis aufs Sperren:\n%s", out.String())
 	}
 	if _, ok, _ := state.LoadConnection(data); ok {
@@ -748,7 +748,7 @@ func TestConnectConnSaveFailureLeavesNotPaired(t *testing.T) {
 			t.Fatalf("%s nach Fehler noch da", n)
 		}
 	}
-	if !strings.Contains(out, "auf dem Server sperren") {
+	if !strings.Contains(out, "on the server") {
 		t.Fatalf("Ausgabe ohne Hinweis, das neue Gerät zu sperren:\n%s", out)
 	}
 	if len(f.ingested()) != 0 {
@@ -764,7 +764,7 @@ func TestReconnectSaveFailureSaysOldConnectionGone(t *testing.T) {
 	}
 	failConnSave(t)
 	code, out := connect(t, data, cfg, f.srv.URL, "654321", "--ca", f.fingerprint(), "--name", "y")
-	if code != 1 || !strings.Contains(out, "bisherige Verbindung ist ebenfalls entfernt") || !strings.Contains(out, "neu koppeln") {
+	if code != 1 || !strings.Contains(out, "previous connection was removed too") || !strings.Contains(out, "pair again") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	if _, ok, _ := state.LoadConnection(data); ok {
@@ -778,7 +778,7 @@ func TestDisconnectWithoutConnectionRemovesLeftoverKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if code := runDisconnect(&out, data); code != 0 || !strings.Contains(out.String(), "Nicht verbunden.") {
+	if code := runDisconnect(&out, data); code != 0 || !strings.Contains(out.String(), "Not connected.") {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
 	if _, err := os.Stat(filepath.Join(data, "device.key")); !os.IsNotExist(err) {
@@ -795,7 +795,7 @@ func TestDisconnectKeyringUnavailable(t *testing.T) {
 	t.Cleanup(func() { removeSecret = old })
 	var out bytes.Buffer
 	code := runDisconnect(&out, data)
-	if code != 1 || !strings.Contains(out.String(), "nicht gelöscht") || !strings.Contains(out.String(), "sperre") {
+	if code != 1 || !strings.Contains(out.String(), "not deleted") || !strings.Contains(out.String(), "revoke") {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
 	if _, ok, _ := state.LoadConnection(data); ok {
@@ -811,13 +811,13 @@ func TestWithLockReportsRealError(t *testing.T) {
 	if code := withLock(&errOut, func() int { t.Fatal("ohne Sperre ausgeführt"); return 0 }); code != 1 {
 		t.Fatalf("Exit %d", code)
 	}
-	if !strings.Contains(errOut.String(), "Sperrdatei nicht anlegbar") || strings.Contains(errOut.String(), "läuft ein Abgleich") {
+	if !strings.Contains(errOut.String(), "Sperrdatei nicht anlegbar") || strings.Contains(errOut.String(), "sync is running") {
 		t.Fatalf("Ausgabe %q", errOut.String())
 	}
 	lockDevice = func() (func(), bool, error) { return nil, false, nil }
 	errOut.Reset()
 	withLock(&errOut, func() int { t.Fatal("ohne Sperre ausgeführt"); return 0 })
-	if !strings.Contains(errOut.String(), "läuft ein Abgleich") {
+	if !strings.Contains(errOut.String(), "sync is running") {
 		t.Fatalf("belegt: %q", errOut.String())
 	}
 }
@@ -826,7 +826,7 @@ func TestCount(t *testing.T) {
 	for _, c := range []struct {
 		n    int
 		want string
-	}{{0, "0 Anfragen in 0 Paketen"}, {1, "1 Anfrage in 1 Paket"}, {2, "2 Anfragen in 2 Paketen"}} {
+	}{{0, "0 requests in 0 batches"}, {1, "1 request in 1 batch"}, {2, "2 requests in 2 batches"}} {
 		if got := requestsInParts(c.n, c.n); got != c.want {
 			t.Fatalf("%d: %q, want %q", c.n, got, c.want)
 		}
@@ -862,11 +862,11 @@ func TestConnectPrintsConnectedBeforeFirstSync(t *testing.T) {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
 	before, _ := seen.Load().(string)
-	if !strings.Contains(before, "Verbunden mit "+f.srv.URL) {
+	if !strings.Contains(before, "Connected to "+f.srv.URL) {
 		t.Fatalf("beim ersten Paket noch nicht ausgegeben: %q", before)
 	}
 	// Die Zusammenfassung ist dieselbe Zeile wie bei sync, also mit Vorgeschichte und Warnungen (Fund M16).
-	if !strings.Contains(out.String(), "\nErster Abgleich: 1 Anfrage in 1 Paket. 2 Tage aus der Vorgeschichte.") {
+	if !strings.Contains(out.String(), "\nFirst sync: 1 request in 1 batch. 2 days from earlier history.") {
 		t.Fatalf("Ausgabe:\n%s", out.String())
 	}
 }
@@ -893,7 +893,7 @@ func TestReconnectAfterPartialFirstSyncSendsLegacyAgain(t *testing.T) {
 	f := newFakeServer(t)
 	f.failAfter = 1
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 0 || !strings.Contains(out, "Erster Abgleich fehlgeschlagen") {
+	if code != 0 || !strings.Contains(out, "First sync failed") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	if got := f.ingested(); len(got) != 1 || !hasLegacy(got) {
@@ -916,7 +916,7 @@ func TestConnectResendLegacyIsUnknown(t *testing.T) {
 	cfg, data := connectEnv(t)
 	f := newFakeServer(t)
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x", "--resend-legacy")
-	if code != 2 || !strings.Contains(out, "Unbekannte Option --resend-legacy") {
+	if code != 2 || !strings.Contains(out, "Unknown option --resend-legacy") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -931,7 +931,7 @@ func TestConnectCertErrorHidesSAN(t *testing.T) {
 	cfg, data := connectEnv(t)
 	f := newFakeServerHost(t, san)
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 1 || strings.Contains(out, san) || !strings.Contains(out, "Zertifikat des Servers passt nicht zur gepinnten CA oder zum Namen") {
+	if code != 1 || strings.Contains(out, san) || !strings.Contains(out, "The server's certificate doesn't match the pinned CA or the name") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -944,8 +944,8 @@ func TestConnectWithoutCACertErrorIsNeutral(t *testing.T) {
 	cfg, data := connectEnv(t)
 	f := newFakeServerHost(t, san)
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--name", "x")
-	if code != 1 || strings.Contains(out, san) || strings.Contains(out, "gepinnt") ||
-		!strings.Contains(out, client.MsgCertUntrusted) || !strings.Contains(out, "--ca <fingerabdruck>") {
+	if code != 1 || strings.Contains(out, san) || strings.Contains(out, "pinned") ||
+		!strings.Contains(out, client.MsgCertUntrusted) || !strings.Contains(out, "--ca <fingerprint>") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	assertNothingStored(t, data)
@@ -961,7 +961,7 @@ func TestConnectWithoutCAHintsStoredCertificate(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
-	const hint = "Hinweis: Für diesen Server ist ein Zertifikat hinterlegt; mit --ca <fingerabdruck> lässt sich die Verbindung zusätzlich daran binden."
+	const hint = "Note: this server has a certificate on file; with --ca <fingerprint> you can also bind the connection to it."
 	if !strings.Contains(out, hint) {
 		t.Fatalf("Hinweis fehlt:\n%s", out)
 	}
@@ -979,13 +979,13 @@ func TestConnectNoHintWithoutServerCAOrWithCA(t *testing.T) {
 	f := newFakeServer(t)
 	f.noCA, f.pairEmptyFP = true, true
 	useTestRoots(t, f)
-	if code, out := connect(t, data, cfg, f.srv.URL, "123456", "--name", "x"); code != 0 || strings.Contains(out, "Hinweis:") {
+	if code, out := connect(t, data, cfg, f.srv.URL, "123456", "--name", "x"); code != 0 || strings.Contains(out, "Note:") {
 		t.Fatalf("ohne Fingerabdruck: Exit %d: %s", code, out)
 	}
 
 	cfg, data = connectEnv(t)
 	g := newFakeServer(t)
-	if code, out := connect(t, data, cfg, g.srv.URL, "123456", "--ca", g.fingerprint(), "--name", "x"); code != 0 || strings.Contains(out, "Hinweis:") {
+	if code, out := connect(t, data, cfg, g.srv.URL, "123456", "--ca", g.fingerprint(), "--name", "x"); code != 0 || strings.Contains(out, "Note:") {
 		t.Fatalf("mit --ca: Exit %d: %s", code, out)
 	}
 }

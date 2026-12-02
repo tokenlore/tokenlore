@@ -122,7 +122,7 @@ func TestSyncSignKeyMissing(t *testing.T) {
 	n := len(f.ingested())
 	testLock(t)
 	code, _, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(errOut, deliver.MsgSignKeyMissing) || !strings.Contains(errOut, "So koppelst du neu") {
+	if code != 1 || !strings.Contains(errOut, deliver.MsgSignKeyMissing) || !strings.Contains(errOut, "To pair again") {
 		t.Fatalf("Exit %d: %s", code, errOut)
 	}
 	if len(f.ingested()) != n {
@@ -143,12 +143,12 @@ func TestSyncSignKeyMissing(t *testing.T) {
 	if code, out, errOut := syncRun(data, cfg, "--background"); code != 1 || out != "" || errOut != "" {
 		t.Fatalf("Hintergrund: Exit %d %q %q", code, out, errOut)
 	}
-	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, deliver.MsgSignKeyMissing) || !strings.Contains(msg, "So koppelst du neu") {
+	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, deliver.MsgSignKeyMissing) || !strings.Contains(msg, "To pair again") {
 		t.Fatalf("Sitzungsstart: %q", msg)
 	}
 	var sout bytes.Buffer
 	runStatus(nil, &sout, data, cfg)
-	if !strings.Contains(sout.String(), deliver.MsgSignKeyMissing) || !strings.Contains(sout.String(), "So koppelst du neu") {
+	if !strings.Contains(sout.String(), deliver.MsgSignKeyMissing) || !strings.Contains(sout.String(), "To pair again") {
 		t.Fatalf("status:\n%s", sout.String())
 	}
 }
@@ -168,7 +168,7 @@ func TestSyncSignKeyMissingServerTooOld(t *testing.T) {
 	n := len(f.ingested())
 	testLock(t)
 	code, _, errOut := syncRun(data, cfg)
-	if code != 1 || !strings.Contains(errOut, deliver.MsgServerTooOld) || strings.Contains(errOut, "So koppelst du neu") {
+	if code != 1 || !strings.Contains(errOut, deliver.MsgServerTooOld) || strings.Contains(errOut, "To pair again") {
 		t.Fatalf("Exit %d: %s", code, errOut)
 	}
 	if len(f.ingested()) != n {
@@ -177,17 +177,17 @@ func TestSyncSignKeyMissingServerTooOld(t *testing.T) {
 	if stat, _ := state.LoadStatus(data); stat.LastError != deliver.MsgServerTooOld {
 		t.Fatalf("status.json: %q", stat.LastError)
 	}
-	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, deliver.MsgServerTooOld) || strings.Contains(msg, "So koppelst du neu") {
+	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, deliver.MsgServerTooOld) || strings.Contains(msg, "To pair again") {
 		t.Fatalf("Sitzungsstart: %q", msg)
 	}
 	var sout bytes.Buffer
 	runStatus(nil, &sout, data, cfg)
-	if !strings.Contains(sout.String(), deliver.MsgServerTooOld) || strings.Contains(sout.String(), "So koppelst du neu") {
+	if !strings.Contains(sout.String(), deliver.MsgServerTooOld) || strings.Contains(sout.String(), "To pair again") {
 		t.Fatalf("status:\n%s", sout.String())
 	}
 	// Server aktualisiert: wieder die Meldung zum Neukoppeln.
 	f.infoCode = 0
-	if code, _, errOut := syncRun(data, cfg); code != 1 || !strings.Contains(errOut, deliver.MsgSignKeyMissing) || !strings.Contains(errOut, "So koppelst du neu") {
+	if code, _, errOut := syncRun(data, cfg); code != 1 || !strings.Contains(errOut, deliver.MsgSignKeyMissing) || !strings.Contains(errOut, "To pair again") {
 		t.Fatalf("nach Update: Exit %d: %s", code, errOut)
 	}
 }
@@ -217,7 +217,7 @@ func TestSignKeyReplacedOnReconnect(t *testing.T) {
 	os.Remove(filepath.Join(data, "sign.key"))
 
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "neuer Signaturschlüssel") {
+	if !strings.Contains(out, "new signing key") {
 		t.Fatalf("Ausgabe ohne Hinweis auf den neuen Schlüssel:\n%s", out)
 	}
 	st, _ = state.Load(data)
@@ -297,7 +297,7 @@ func TestConnectSignKeyStoreUnreadable(t *testing.T) {
 	keyring.MockInitWithError(os.ErrPermission)
 	t.Cleanup(keyring.MockInit)
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint())
-	if code != 1 || !strings.Contains(out, "Signaturschlüssel nicht lesbar") {
+	if code != 1 || !strings.Contains(out, "Could not read the signing key") {
 		t.Fatalf("Exit %d: %s", code, out)
 	}
 	if f.pairCalls.Load() != 0 {
@@ -316,7 +316,7 @@ func TestConnectWarnsSignKeysRefused(t *testing.T) {
 	st, _ := state.Load(data)
 	f.signRefused = []string{st.SignPublicKey}
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "ist auf dem Server nicht übernommen: Er gehört dort einem anderen Gerät.") {
+	if !strings.Contains(out, "the server did not accept this computer's signing key: it belongs to another device there.") {
 		t.Fatalf("keine Warnung:\n%s", out)
 	}
 	// Der aktuelle Schlüssel wird nie als fremder früherer gemerkt: Seine Zeilen bleiben offen (Meldung zum Neukoppeln).
@@ -336,7 +336,7 @@ func TestConnectRemembersRefusedPreviousKey(t *testing.T) {
 	os.Remove(filepath.Join(data, "sign.key"))
 	f.signRefused = []string{old, "O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik="}
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "Hinweis: "+deliver.ForeignMessage(3)) || strings.Contains(out, "prüft der Server weiter") {
+	if !strings.Contains(out, "Note: "+deliver.ForeignMessage(3)) || strings.Contains(out, "keeps checking older lines") {
 		t.Fatalf("kein Hinweis:\n%s", out)
 	}
 	if st, _ := state.Load(data); !slices.Equal(st.SignKeysRefused, []string{old}) {
@@ -356,7 +356,7 @@ func TestStatusShowsSignKey(t *testing.T) {
 	mustConnect(t, cfg, data, f)
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), "Signaturschlüssel: Datei nur für den Benutzer\n") {
+	if !strings.Contains(out.String(), "Signing key: file only you can read\n") {
 		t.Fatalf("status:\n%s", out.String())
 	}
 	if strings.Contains(out.String(), strings.TrimSpace(readSignFile(t, data))) {
@@ -367,14 +367,14 @@ func TestStatusShowsSignKey(t *testing.T) {
 	st.Save(data)
 	out.Reset()
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), "(1 früherer)") {
+	if !strings.Contains(out.String(), "(1 previous)") {
 		t.Fatalf("status:\n%s", out.String())
 	}
 }
 
 // Scheitert der erste Abgleich, nennt connect den fremd gehaltenen früheren Schlüssel ohne Zahl, aber mit Ausweg.
 func TestMsgRefusedPreviousNamesWayOut(t *testing.T) {
-	for _, want := range []string{"anderen Gerät", "zusammen", "danach dieses Gerät neu", "dann gehen sie mit"} {
+	for _, want := range []string{"another device", "merge both", "then pair this device again", "then they are sent too"} {
 		if !strings.Contains(msgRefusedPrevious, want) {
 			t.Fatalf("%q fehlt in %q", want, msgRefusedPrevious)
 		}

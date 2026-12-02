@@ -11,7 +11,7 @@ import (
 )
 
 // emailLevels sind die Stufen mit ihren deutschen Namen.
-var emailLevels = map[string]string{"off": "Aus", "short": "Kurz", "full": "Voll"}
+var emailLevels = map[string]string{"off": "Off", "short": "Short", "full": "Full"}
 
 // emailAccount ist das Konto dieser Sitzung in der Ausgabe von `email --json`.
 type emailAccount struct {
@@ -32,7 +32,7 @@ type emailChoice struct {
 func runEmail(args []string, out io.Writer, dataDir, claudeJSON string, getenv func(string) string) int {
 	st, err := state.Load(dataDir)
 	if err != nil {
-		fmt.Fprintf(out, "Merkzettel nicht lesbar: %v\n", err)
+		fmt.Fprintf(out, "Could not read the state file: %v\n", err)
 		return 1
 	}
 	mode := st.EmailMode
@@ -42,21 +42,21 @@ func runEmail(args []string, out io.Writer, dataDir, claudeJSON string, getenv f
 	acc, accOK, accErr := claudecode.SessionAccount(claudeJSON, getenv)
 	accOK = accOK && accErr == nil
 	if len(args) == 0 {
-		fmt.Fprintf(out, "E-Mail-Stufe: %s (%s)\n", emailLevels[mode], mode)
+		fmt.Fprintf(out, "Email level: %s (%s)\n", emailLevels[mode], mode)
 		if accOK {
-			from := "aus der Anmeldung im Terminal"
+			from := "from the sign-in in the terminal"
 			if acc.From == claudecode.FromApp {
-				from = "aus der Desktop-App"
+				from = "from the desktop app"
 			}
-			known := "Adresse bekannt"
+			known := "address known"
 			if email.Mask(acc.Email) == "" {
-				known = "keine Adresse bekannt"
+				known = "no address known"
 			}
-			fmt.Fprintf(out, "Konto dieser Sitzung: %s… %s, %s\n", shortID(acc.AccountID), from, known)
+			fmt.Fprintf(out, "Account of this session: %s… %s, %s\n", shortID(acc.AccountID), from, known)
 		} else {
-			fmt.Fprintln(out, "Kein angemeldetes Konto gefunden.")
+			fmt.Fprintln(out, "No signed-in account found.")
 		}
-		fmt.Fprintln(out, "Ändern mit: /tokenlore:email off|short|full")
+		fmt.Fprintln(out, "Change it with: /tokenlore:email off|short|full")
 		return 0
 	}
 	switch args[0] {
@@ -75,13 +75,13 @@ func runEmail(args []string, out io.Writer, dataDir, claudeJSON string, getenv f
 	case "off", "short", "full":
 		st.EmailMode = args[0]
 		if err := st.Save(dataDir); err != nil {
-			fmt.Fprintf(out, "Speichern fehlgeschlagen: %v\n", err)
+			fmt.Fprintf(out, "Saving failed: %v\n", err)
 			return 1
 		}
-		fmt.Fprintf(out, "E-Mail-Stufe ist %s (%s).\n", emailLevels[args[0]], args[0])
+		fmt.Fprintf(out, "Email level is %s (%s).\n", emailLevels[args[0]], args[0])
 		return 0
 	default:
-		fmt.Fprintf(out, "Unbekannte Stufe %q. Erlaubt: off, short, full.\n", args[0])
+		fmt.Fprintf(out, "Unknown level %q. Allowed: off, short, full.\n", args[0])
 		return 2
 	}
 }

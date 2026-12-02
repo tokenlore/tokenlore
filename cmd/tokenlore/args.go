@@ -13,9 +13,9 @@ import (
 const argsFlag = "--args"
 
 var (
-	errUnclosedQuote = errors.New("Ein Anführungszeichen ist nicht geschlossen.")
+	errUnclosedQuote = errors.New("A quotation mark is not closed.")
 	// Ein einfaches Anführungszeichen beendet die Klammer der Befehlsdatei; was danach kommt, sieht die Shell einzeln.
-	errSingleQuote = errors.New("Einfache Anführungszeichen (') sind in den Angaben nicht erlaubt. Für Leerzeichen im Namen doppelte nehmen: --name \"Mein PC\".")
+	errSingleQuote = errors.New("Single quotes (') are not allowed here. For spaces in the name, use double quotes: --name \"My PC\".")
 )
 
 // pluginArgs liefert die Argumente nach dem Befehlsnamen: bei `<befehl> --args <text>` den zerlegten Text,

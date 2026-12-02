@@ -21,7 +21,7 @@ func Prepare(ctx context.Context, configDir, identity string, st *state.State, n
 	src := &claudecode.ClaudeCode{ConfigDir: configDir, Loc: loc, Now: now, PairedIdentity: identity, Ended: ended}
 	res, err := src.Scan(ctx, st)
 	if err != nil {
-		return res, fmt.Errorf("Einlesen fehlgeschlagen: %w", err)
+		return res, fmt.Errorf("Reading failed: %w", err)
 	}
 	return res, nil
 }

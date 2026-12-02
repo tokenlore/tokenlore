@@ -45,7 +45,7 @@ type sessionStart struct {
 // als Uhr.
 func RecordSessionStart(dir, sid, account string, at time.Time) error {
 	if !protocol.IDPattern.MatchString(sid) || !protocol.IDPattern.MatchString(account) {
-		return errors.New("Sitzung oder Konto ungültig")
+		return errors.New("Invalid session or account")
 	}
 	if err := os.MkdirAll(dir, dirPerm); err != nil {
 		return err

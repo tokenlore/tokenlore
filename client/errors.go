@@ -15,12 +15,12 @@ import (
 
 var (
 	// ErrUnauthorized: Der Server kennt den Geräteschlüssel nicht (mehr), z. B. nach Widerruf.
-	ErrUnauthorized = errors.New("Server lehnt den Geräteschlüssel ab")
+	ErrUnauthorized = errors.New("Server rejected the device key")
 	// ErrBadCode: Der Kopplungscode ist ungültig, abgelaufen oder schon benutzt.
-	ErrBadCode = errors.New("Kopplungscode ungültig")
+	ErrBadCode = errors.New("Invalid pairing code")
 	// ErrSourceTaken: Der Code gilt für ein bestehendes Gerät, die Kennung dieses Rechners gehört aber schon einem
 	// anderen Gerät desselben Benutzers (409 source_taken).
-	ErrSourceTaken = errors.New("Kennung gehört einem anderen Gerät")
+	ErrSourceTaken = errors.New("ID belongs to another device")
 )
 
 // Gründe im 401 beim Liefern (protocol/doc.md, „Liefern“).
@@ -68,7 +68,7 @@ type RetryError struct {
 }
 
 func (e *RetryError) Error() string {
-	return fmt.Sprintf("Server vorübergehend nicht bereit (Status %d), neuer Versuch in %s", e.Status, e.After)
+	return fmt.Sprintf("Server temporarily not ready (status %d), retrying in %s", e.Status, e.After)
 }
 
 // ReasonSignKeyUnknown kennzeichnet ein 400 beim Liefern, weil eine Signatur zu keinem Signaturschlüssel des Geräts
@@ -84,7 +84,7 @@ type RejectedError struct {
 }
 
 func (e *RejectedError) Error() string {
-	s := fmt.Sprintf("Server lehnt ab (Status %d)", e.Status)
+	s := fmt.Sprintf("Server rejected the request (status %d)", e.Status)
 	if e.Msg != "" {
 		s += ": " + e.Msg
 	}
@@ -99,7 +99,7 @@ func (e *RejectedError) Error() string {
 const ReasonOldDatabase = "old_database"
 
 // OldDatabaseText gilt, wenn der Server bei ReasonOldDatabase keine Meldung mitschickt.
-const OldDatabaseText = "Die Datenbank des Servers stammt von einer älteren Version; der Betreiber muss tokenlore dort neu einrichten."
+const OldDatabaseText = "The server's database comes from an older version; its operator needs to set up tokenlore there again."
 
 // OldDatabaseError: Der Server antwortet 503 mit reason "old_database". Das ist kein ausgelasteter Server; ein neuer
 // Versuch hilft erst, wenn der Betreiber den Server neu eingerichtet hat. Msg ist die Meldung des Servers, bereinigt.
@@ -131,7 +131,7 @@ type ServerError struct {
 }
 
 func (e *ServerError) Error() string {
-	return fmt.Sprintf("Serverfehler (Status %d)", e.Status)
+	return fmt.Sprintf("Server error (status %d)", e.Status)
 }
 
 // retryAfter liest Retry-After in Sekunden. Fehlt der Wert oder ist er ungültig (auch das
@@ -160,7 +160,7 @@ func (e *TransportError) Error() string {
 	if IsCertError(e.Err) {
 		return certMessage(e.Pinned)
 	}
-	return "Server nicht erreichbar: " + Clean(e.Err.Error())
+	return "Server not reachable: " + Clean(e.Err.Error())
 }
 
 func (e *TransportError) Unwrap() error { return e.Err }
@@ -168,11 +168,11 @@ func (e *TransportError) Unwrap() error { return e.Err }
 // MsgCertMismatch ersetzt jeden TLS-Prüffehler. Go nennt darin Namen und Felder des Gegenzertifikats, und die
 // bestimmt bei einem Angreifer im Netz er selbst; über /tokenlore:sync landete der Text sonst in Claudes Kontext.
 // Das gilt für den Client mit gepinnter CA; MsgCertUntrusted für den mit System-Zertifikaten (Kopplung ohne --ca).
-const MsgCertMismatch = "Zertifikat des Servers passt nicht zur gepinnten CA oder zum Namen"
+const MsgCertMismatch = "The server's certificate doesn't match the pinned CA or the name"
 
 // MsgCertUntrusted: Ohne gepinnte CA gibt es keine "gepinnte CA", die nicht passen könnte. Wer einen Server mit
 // eigenem Zertifikat betreibt, koppelt mit --ca.
-const MsgCertUntrusted = "Zertifikat des Servers ist nicht vertrauenswürdig oder passt nicht zum Namen. Bei eigenem Zertifikat mit --ca <fingerabdruck> koppeln"
+const MsgCertUntrusted = "The server's certificate isn't trusted or doesn't match the name. If the server uses its own certificate, pair with --ca <fingerprint>"
 
 func certMessage(pinned bool) string {
 	if pinned {
@@ -207,9 +207,9 @@ type OutdatedError struct {
 
 func (e *OutdatedError) Error() string {
 	if e.Min == "" {
-		return "Plugin-Version zu alt für diesen Server"
+		return "Plugin version too old for this server"
 	}
-	return "Plugin-Version zu alt für diesen Server, nötig ist mindestens " + e.Min
+	return "Plugin version too old for this server, it needs at least " + e.Min
 }
 
 // outdatedMin liest die Mindestversion aus dem Rumpf eines 426; nur x.y.z zählt.
@@ -253,7 +253,7 @@ type PredecessorQuestionError struct {
 }
 
 func (e *PredecessorQuestionError) Error() string {
-	return "Der Server fragt, ob dieser Rechner das Gerät „" + e.Predecessor.Name + "“ ist"
+	return "The server asks whether this computer is the device \"" + e.Predecessor.Name + "\""
 }
 
 // predecessorQuestion liest den Rumpf eines 409. ok ist false, wenn er keine Frage nach dem Vorgänger ist oder die

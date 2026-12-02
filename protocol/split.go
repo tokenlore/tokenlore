@@ -15,7 +15,7 @@ const headerReserve = 4096
 // von b.LegacyDays und b.Requests, und die Abschnitte folgen aufeinander.
 func Split(b Batch, sessionOf []string) ([]Batch, error) {
 	if len(sessionOf) != len(b.Requests) {
-		return nil, errors.New("Split: Sitzungen passen nicht zu den Anfragen")
+		return nil, errors.New("split: sessions don't match the requests")
 	}
 	first := Batch{V: b.V, Device: b.Device, Accounts: b.Accounts}
 	firstSize, err := jsonSize(first)
@@ -47,7 +47,7 @@ func Split(b Batch, sessionOf []string) ([]Batch, error) {
 		}
 		cost++
 		if baseSize+headerReserve+cost > MaxBatchBytes {
-			return nil, fmt.Errorf("Vorgeschichte-Tag %d ist allein größer als %d Byte", i, MaxBatchBytes)
+			return nil, fmt.Errorf("history day %d alone is larger than %d bytes", i, MaxBatchBytes)
 		}
 		cur := &parts[len(parts)-1]
 		if len(cur.LegacyDays) >= MaxLegacyList || size+cost > MaxBatchBytes {
@@ -72,7 +72,7 @@ func Split(b Batch, sessionOf []string) ([]Batch, error) {
 			cost += sc + 1
 		}
 		if baseSize+headerReserve+cost > MaxBatchBytes {
-			return nil, fmt.Errorf("Anfrage %d ist allein größer als %d Byte", i, MaxBatchBytes)
+			return nil, fmt.Errorf("request %d alone is larger than %d bytes", i, MaxBatchBytes)
 		}
 		cur := &parts[len(parts)-1]
 		if len(cur.Requests) >= MaxRequestsPerBatch || size+cost > MaxBatchBytes ||

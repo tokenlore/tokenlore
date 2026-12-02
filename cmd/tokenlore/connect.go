@@ -41,21 +41,21 @@ var (
 	fpPiece = regexp.MustCompile(`^[0-9A-Fa-f:]+$`)
 )
 
-const connectUsage = "Aufruf: /tokenlore:connect <url> <code> [--ca <fingerabdruck>] [--name <name>] [--vorgaenger gleich|neu|spaeter]"
+const connectUsage = "Usage: /tokenlore:connect <url> <code> [--ca <fingerprint>] [--name <name>] [--vorgaenger gleich|neu|spaeter]"
 
 // flagMessage übersetzt Fehler des flag-Pakets; Nutzereingaben darin werden bereinigt.
 func flagMessage(err error) string {
 	msg := err.Error()
 	if name, ok := strings.CutPrefix(msg, "flag provided but not defined: "); ok {
-		return "Unbekannte Option -" + client.Clean(name)
+		return "Unknown option -" + client.Clean(name)
 	}
 	if name, ok := strings.CutPrefix(msg, "flag needs an argument: "); ok {
 		if strings.TrimLeft(name, "-") == "vorgaenger" {
-			return "Option --vorgaenger braucht einen Wert: gleich, neu oder spaeter"
+			return "Option --vorgaenger needs a value: gleich, neu or spaeter"
 		}
-		return "Option -" + client.Clean(name) + " braucht einen Wert"
+		return "Option -" + client.Clean(name) + " needs a value"
 	}
-	return "Ungültige Angabe: " + client.Clean(msg)
+	return "Invalid input: " + client.Clean(msg)
 }
 
 // joinFingerprint setzt einen Fingerabdruck wieder zusammen, den ein Zeilenumbruch beim Kopieren (z. B. aus PuTTY)
@@ -75,9 +75,9 @@ func joinFingerprint(ca string, rest []string) (string, bool) {
 func fingerprintProblem(fp string) string {
 	h := strings.ReplaceAll(fp, ":", "")
 	if !fpPiece.MatchString(fp) {
-		return "CA-Fingerabdruck ungültig: nur 0–9, A–F und „:“ erlaubt."
+		return "Invalid CA fingerprint: only 0–9, A–F and \":\" are allowed."
 	}
-	return fmt.Sprintf("CA-Fingerabdruck ungültig: %d statt 64 Hex-Zeichen – bitte den ganzen Befehl von der Webseite (Geräte, Kopplungscode) kopieren.", len(h))
+	return fmt.Sprintf("Invalid CA fingerprint: %d instead of 64 hex characters – please copy the whole line from the website (Add a device, \"Ready-made line for Claude Code\").", len(h))
 }
 
 // parseInterspersed erlaubt Optionen auch nach den Argumenten ("connect <url> <code> --ca <fp>"),
@@ -106,11 +106,11 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, configDir string) int {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // eigene, deutsche Meldungen statt der englischen des flag-Pakets
-	caFlag := fs.String("ca", "", "CA-Fingerabdruck aus dem Befehl auf der Webseite unter „Geräte“")
-	nameFlag := fs.String("name", "", "Gerätename (Standard: Rechnername)")
-	predFlag := fs.String("vorgaenger", "", "Antwort auf die Frage nach dem Vorgänger: gleich, neu oder spaeter")
+	caFlag := fs.String("ca", "", "CA fingerprint from the ready-made line on the website page \"Add a device\"")
+	nameFlag := fs.String("name", "", "device name (default: computer name)")
+	predFlag := fs.String("vorgaenger", "", "answer to the predecessor question: gleich, neu or spaeter")
 	// --frage-json: Die Frage nach dem Vorgänger kommt als JSON für das Auswahlfenster (plugin/hooks/connect.ts).
-	questionJSON := fs.Bool("frage-json", false, "Frage nach dem Vorgänger als JSON")
+	questionJSON := fs.Bool("frage-json", false, "predecessor question as JSON")
 	pos, err := parseInterspersed(fs, args)
 	if err != nil {
 		fmt.Fprintf(out, "%s.\n%s\n", flagMessage(err), connectUsage)
@@ -143,10 +143,10 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	ca := strings.Join(strings.Fields(*caFlag), "")
 	switch {
 	case len(pos) == 0:
-		fmt.Fprintf(out, "Es fehlen Server-Adresse und Kopplungscode.\n%s\n", connectUsage)
+		fmt.Fprintf(out, "Server address and pairing code are missing.\n%s\n", connectUsage)
 		return 2
 	case len(pos) == 1:
-		fmt.Fprintf(out, "Es fehlt der Kopplungscode (6 Ziffern).\n%s\n", connectUsage)
+		fmt.Fprintf(out, "The pairing code (6 digits) is missing.\n%s\n", connectUsage)
 		return 2
 	case len(pos) > 2:
 		joined, ok := joinFingerprint(ca, pos[2:])
@@ -155,7 +155,7 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 			if r := []rune(extra); len(r) > 40 {
 				extra = string(r[:40]) + "…"
 			}
-			fmt.Fprintf(out, "Unerwartete Angabe nach dem Kopplungscode: „%s“.\n%s\n", extra, connectUsage)
+			fmt.Fprintf(out, "Unexpected input after the pairing code: \"%s\".\n%s\n", extra, connectUsage)
 			return 2
 		}
 		ca = joined
@@ -166,7 +166,7 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 		return 1
 	}
 	if !codePattern.MatchString(pos[1]) {
-		fmt.Fprintln(out, "Der Kopplungscode besteht aus 6 Ziffern.")
+		fmt.Fprintln(out, "The pairing code has 6 digits.")
 		return 1
 	}
 	name := *nameFlag
@@ -176,7 +176,7 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	}
 	if !protocol.ValidDeviceName(name) {
 		// Den Namen nicht ausgeben: Er kann Steuer- oder Richtungszeichen enthalten.
-		fmt.Fprintln(out, "Gerätename ungültig (1–64 Zeichen, keine Steuerzeichen) – bitte mit --name einen anderen angeben.")
+		fmt.Fprintln(out, "Invalid device name (1–64 characters, no control characters) – please choose another one with --name.")
 		return 1
 	}
 	// Die gemerkte Kopie der bisherigen Kennung, bevor connect sie ersetzt: Ihre Systemkennung sagt, ob die bisherige
@@ -206,7 +206,7 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 			return 1
 		}
 		if client.Fingerprint(caCert.Raw) != pinned {
-			fmt.Fprintln(out, "Fingerabdruck stimmt nicht – Verbindung abgebrochen.")
+			fmt.Fprintln(out, "Fingerprint doesn't match – connection canceled.")
 			return 1
 		}
 	}
@@ -219,7 +219,7 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	// Die Server-Kennung zuerst: Aus ihr entsteht device_source, und ein Umzug des Servers ändert sie nicht.
 	info, err := c.Info(ctx)
 	if err != nil {
-		fmt.Fprintf(out, "%s – Kopplung abgebrochen.\n", infoProblem(err))
+		fmt.Fprintf(out, "%s – pairing canceled.\n", infoProblem(err))
 		return 1
 	}
 
@@ -227,7 +227,7 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	// Server kennt, gehört immer zu einem hier abgelegten privaten. Scheitert danach etwas, bleibt er stehen.
 	sk, err := ensureSignKey(dataDir)
 	if err != nil {
-		fmt.Fprintf(out, "%s – Kopplung abgebrochen.\n", client.Clean(err.Error()))
+		fmt.Fprintf(out, "%s – pairing canceled.\n", client.Clean(err.Error()))
 		return 1
 	}
 	// Vorgänger und Antwort gehen nur an einen Server, der sie kennt; ein älterer lehnte sie mit 400 ab.
@@ -253,23 +253,23 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	}
 	var outdated *client.OutdatedError
 	if errors.As(err, &outdated) {
-		fmt.Fprintf(out, "Kopplung abgelehnt: Diese tokenlore-Version ist dem Server zu alt. %s Der Kopplungscode bleibt gültig.\n", deliver.OutdatedMessage(outdated.Min))
+		fmt.Fprintf(out, "Pairing refused: this tokenlore version is too old for the server. %s The pairing code stays valid.\n", deliver.OutdatedMessage(outdated.Min))
 		return 1
 	}
 	if errors.Is(err, client.ErrBadCode) {
-		fmt.Fprintln(out, "Kopplungscode ungültig, abgelaufen oder schon benutzt.")
+		fmt.Fprintln(out, "Pairing code invalid, expired or already used.")
 		return 1
 	}
 	if errors.Is(err, client.ErrSourceTaken) {
-		fmt.Fprintln(out, "Kopplung abgelehnt: Dieser Rechner ist auf dem Server schon ein anderes Gerät. Der Code gilt für ein bestimmtes Gerät; nimm einen Code für ein neues Gerät oder für das Gerät dieses Rechners.")
+		fmt.Fprintln(out, "Pairing refused: this computer is already a different device on the server. The code is for one specific device; use a code for a new device or for this computer's device.")
 		return 1
 	}
 	if err != nil {
-		fmt.Fprintf(out, "Kopplung fehlgeschlagen: %s\n", client.Clean(err.Error()))
+		fmt.Fprintf(out, "Pairing failed: %s\n", client.Clean(err.Error()))
 		return 1
 	}
 	if caGiven && res.CAFingerprint != pinned {
-		fmt.Fprintln(out, "Server bestätigt einen anderen CA-Fingerabdruck – Verbindung abgebrochen.")
+		fmt.Fprintln(out, "The server confirms a different CA fingerprint – connection canceled.")
 		return 1
 	}
 
@@ -280,12 +280,12 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	}
 	touched, err := storeConnection(dataDir, conn, res, ident)
 	if err != nil {
-		fmt.Fprintf(out, "Verbindung nicht gespeichert: %s\n", client.Clean(err.Error()))
+		fmt.Fprintf(out, "Connection not saved: %s\n", client.Clean(err.Error()))
 		if touched && hadOld {
-			fmt.Fprintln(out, "Die bisherige Verbindung ist ebenfalls entfernt. Bitte mit einem neuen Code neu koppeln.")
+			fmt.Fprintln(out, "The previous connection was removed too. Please pair again with a new code.")
 		}
 		// Der Server kennt das eben gekoppelte Gerät schon; sein Schlüssel ist hier aber verworfen.
-		fmt.Fprintf(out, "Das eben gekoppelte Gerät „%s“ (Nummer %d) bitte auf dem Server sperren.\n", name, res.DeviceID)
+		fmt.Fprintf(out, "Please revoke the device you just paired, \"%s\" (ID %d), on the server.\n", name, res.DeviceID)
 		return 1
 	}
 	// Hat der Server dasselbe Gerät neu gekoppelt, gibt es kein altes Gerät, das stehen bliebe.
@@ -297,20 +297,20 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	case otherIdentity && (newForBroken || identityWasHere(prevIdent, old.Identity, machineHash())):
 		// Die bisherige Kennung lag auf diesem Rechner (kaputte Kennungsdatei ersetzt, anderer Claude-Ordner mit
 		// demselben Datenordner): Ihr Gerät liefert von hier nicht mehr.
-		fmt.Fprintln(out, "Die bisherige Verbindung gehörte zu einer früheren Kennung dieses Rechners und ist ersetzt. Ihr Gerät liefert von hier nicht mehr; du kannst es auf dem Server sperren.")
+		fmt.Fprintln(out, "The previous connection belonged to an earlier ID of this computer and has been replaced. Its device no longer sends data from here; you can revoke it on the server.")
 	case otherIdentity:
 		// Die bisherige Verbindung gehört zu einer anderen Kennung, meist zum Rechner, von dem der Ordner kopiert
 		// wurde. Dessen Gerät liefert dort womöglich weiter; also nicht zum Sperren auffordern. Das gilt auch, wenn
 		// ein früherer Versuch die Kennung schon abgezweigt hat.
-		fmt.Fprintln(out, "Die bisherige Verbindung gehörte zu einer anderen Kennung, etwa dem Rechner, von dem kopiert wurde, und ist hier ersetzt. Ihr Gerät bleibt auf dem Server; sperre es nur, wenn es nicht mehr liefert.")
+		fmt.Fprintln(out, "The previous connection belonged to a different ID, for example the computer this folder was copied from, and has been replaced here. Its device stays on the server; revoke it only if it no longer sends data.")
 	case hadOld:
-		fmt.Fprintln(out, "Die bisherige Verbindung wurde ersetzt. Das alte Gerät bleibt auf dem Server, bis du es dort sperrst.")
+		fmt.Fprintln(out, "The previous connection has been replaced. The old device stays on the server until you revoke it there.")
 	}
 
 	// Erst die Verbindung melden, dann abgleichen: Der erste Abgleich kann dauern.
-	fmt.Fprintf(out, "Verbunden mit %s als „%s“ (Gerät %d).\n", conn.ServerURL, name, res.DeviceID)
+	fmt.Fprintf(out, "Connected to %s as \"%s\" (device ID %d).\n", conn.ServerURL, name, res.DeviceID)
 	if res.Repaired {
-		fmt.Fprintln(out, "Bestehendes Gerät neu gekoppelt: Seine Daten bleiben, ältere Schlüssel dieses Geräts sind gesperrt.")
+		fmt.Fprintln(out, "Existing device paired again: its data stays, older keys of this device are revoked.")
 	}
 	// Ein früherer Schlüssel, den der Server einem anderen Gerät zuordnet: Was mit den älteren Zeilen geschieht, sagt
 	// genau eine Zeile, der Hinweis mit ihrer Zahl nach dem ersten Abgleich (oder, scheitert er, ohne Zahl).
@@ -322,38 +322,38 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	}
 	if sk.Replaced {
 		if refusedPrevious {
-			fmt.Fprintln(out, "Der bisherige Signaturschlüssel fehlte; ein neuer Signaturschlüssel ist erzeugt.")
+			fmt.Fprintln(out, "The previous signing key was missing; a new signing key has been created.")
 		} else {
-			fmt.Fprintln(out, "Der bisherige Signaturschlüssel fehlte; ein neuer Signaturschlüssel ist erzeugt. Ältere Zeilen prüft der Server weiter mit dem früheren.")
+			fmt.Fprintln(out, "The previous signing key was missing; a new signing key has been created. The server keeps checking older lines with the previous key.")
 		}
 	}
 	// Die Schlüssel selbst nicht nennen: Für den Nutzer zählt nur, welcher es ist.
 	if slices.Contains(res.SignKeysRefused, sk.Keys.Public) {
-		fmt.Fprintln(out, "Warnung: Der Signaturschlüssel dieses Rechners ist auf dem Server nicht übernommen: Er gehört dort einem anderen Gerät. Zeilen damit nimmt der Server von diesem Gerät nicht an.")
+		fmt.Fprintln(out, "Warning: the server did not accept this computer's signing key: it belongs to another device there. The server won't accept lines signed with it from this device.")
 	}
 	if !caGiven && res.CAFingerprint != "" {
 		// Ohne --ca prüft nichts, ob der Server der richtige ist, außer den System-Zertifikaten. Den Fingerabdruck
 		// nicht nennen: Er käme vom noch ungeprüften Server.
-		fmt.Fprintln(out, "Hinweis: Für diesen Server ist ein Zertifikat hinterlegt; mit --ca <fingerabdruck> lässt sich die Verbindung zusätzlich daran binden.")
+		fmt.Fprintln(out, "Note: this server has a certificate on file; with --ca <fingerprint> you can also bind the connection to it.")
 	}
 	runCtx, cancel := context.WithTimeout(ctx, syncTimeout)
 	defer cancel()
 	rep, err := deliver.Run(runCtx, deliver.Deps{DataDir: dataDir, ConfigDir: configDir, Version: version, Key: res.DeviceKey, Sender: c, Identity: ident.ID, Machine: machineHash(), SignKey: sk.Priv})
 	if err != nil {
 		// Die Verbindung bleibt: Der nächste Sessionstart versucht es erneut.
-		fmt.Fprintf(out, "Erster Abgleich fehlgeschlagen: %s\n", err)
+		fmt.Fprintf(out, "First sync failed: %s\n", err)
 		if refusedPrevious {
-			fmt.Fprintln(out, "Hinweis: "+msgRefusedPrevious)
+			fmt.Fprintln(out, "Note: "+msgRefusedPrevious)
 		}
 		return 0
 	}
-	printSyncResult(out, rep, "Erster Abgleich: ", "Erster Abgleich: ")
+	printSyncResult(out, rep, "First sync: ", "First sync: ")
 	return 0
 }
 
 // msgRefusedPrevious zeigt connect, wenn der Server einen früheren Signaturschlüssel einem anderen Gerät zuordnet und
 // der erste Abgleich die betroffenen Zeilen nicht zählen konnte.
-const msgRefusedPrevious = "Ein früherer Signaturschlüssel dieses Rechners gehört auf dem Server einem anderen Gerät. Ältere Zeilen damit gehen nicht an den Server; neue liefert dieses Gerät weiter. Ist das andere Gerät derselbe Rechner, lege beide auf der Webseite unter „Geräte“ zusammen und kopple danach dieses Gerät neu; dann gehen sie mit."
+const msgRefusedPrevious = "An earlier signing key of this computer belongs to another device on the server. Older lines signed with it are not sent to the server; this device keeps sending new ones. If the other device is this same computer, merge both on the website under Settings → \"Devices & accounts\" and then pair this device again; then they are sent too."
 
 // identityWasHere meldet, ob die Kennung prev (die gemerkte Kopie) die Kennung id ist und auf diesem Rechner lag.
 // Ohne Kopie oder ohne lesbare Systemkennung ist das unbekannt, also false.
@@ -368,7 +368,7 @@ func identityWasHere(prev *state.Identity, id, machine string) bool {
 func resolveIdentity(out io.Writer, dataDir, configDir string) (id state.Identity, newForBroken bool, code int, ok bool) {
 	st, err := state.Load(dataDir)
 	if err != nil {
-		fmt.Fprintf(out, "Merkzettel nicht lesbar: %s\n", client.Clean(err.Error()))
+		fmt.Fprintf(out, "Could not read the state file: %s\n", client.Clean(err.Error()))
 		return state.Identity{}, false, 1, false
 	}
 	machine := machineHash()
@@ -379,18 +379,18 @@ func resolveIdentity(out io.Writer, dataDir, configDir string) (id state.Identit
 	}
 	switch origin {
 	case claudecode.IdentityFromCopy:
-		fmt.Fprintf(out, "Kennungsdatei %s fehlte oder war unlesbar und ist aus dem Merkzettel wiederhergestellt.\n", claudecode.IdentityFile)
+		fmt.Fprintf(out, "ID file %s was missing or damaged and has been restored from the state file.\n", claudecode.IdentityFile)
 	case claudecode.IdentityNewForBroken:
-		how := "dieser Ordner bekommt eine neue Kennung"
+		how := "this folder gets a new ID"
 		if id.ID == claudecode.DeriveIdentityID(machine, configDir) {
-			how = "die Kennung ist aus der Systemkennung dieses Rechners bestimmt"
+			how = "the ID is derived from this computer's system ID"
 		}
-		fmt.Fprintf(out, "Kennungsdatei %s war unlesbar und liegt jetzt als %s.kaputt daneben; %s.\n",
+		fmt.Fprintf(out, "ID file %s was damaged and has been kept next to it as %s.kaputt; %s.\n",
 			claudecode.IdentityFile, claudecode.IdentityFile, how)
 	}
 	switch {
 	case claudecode.MachineConflict(id, machine):
-		fmt.Fprintf(out, "Die Kennungsdatei %s stammt von einem anderen Rechner; dieser Rechner bekommt eine eigene Kennung.\n", claudecode.IdentityFile)
+		fmt.Fprintf(out, "The ID file %s comes from another computer; this computer gets its own ID.\n", claudecode.IdentityFile)
 		id, err = claudecode.ForkIdentity(configDir, id, machine)
 	case machine != "" && id.Machine == "":
 		// Die Systemkennung war beim Anlegen unbekannt: ab jetzt ist die Datei an diesen Rechner gebunden.
@@ -401,7 +401,7 @@ func resolveIdentity(out io.Writer, dataDir, configDir string) (id state.Identit
 		err = claudecode.TidyIdentity(configDir)
 	}
 	if err != nil {
-		fmt.Fprintf(out, "Kennungsdatei nicht geschrieben: %s\n", client.Clean(err.Error()))
+		fmt.Fprintf(out, "Could not write the ID file: %s\n", client.Clean(err.Error()))
 		return state.Identity{}, false, 1, false
 	}
 	return id, origin == claudecode.IdentityNewForBroken, 0, true
@@ -427,7 +427,7 @@ var (
 func storeConnection(dataDir string, conn *state.Connection, res client.PairResult, ident state.Identity) (touched bool, err error) {
 	st, err := state.Load(dataDir)
 	if err != nil {
-		return false, fmt.Errorf("Merkzettel nicht lesbar: %w", err)
+		return false, fmt.Errorf("Could not read the state file: %w", err)
 	}
 	rollback := func(err error) (bool, error) {
 		_ = removeSecret(dataDir, secret.KindFile) // räumt beide Ablagen
@@ -440,7 +440,7 @@ func storeConnection(dataDir string, conn *state.Connection, res client.PairResu
 	// Neue Kopplung: Der Merker „geliefert“ dieses Rechners fällt weg, damit der Server das ganze Archiv einmal
 	// bekommt; er zählt jede Anfrage nur einmal. Die Lesestände bleiben: Was gelesen ist, steht schon im Archiv.
 	if err := archive.ResetDelivered(state.ArchiveDir(dataDir, ident.ID)); err != nil {
-		return rollback(fmt.Errorf("%s nicht zurückgesetzt: %w", archive.DeliveredFile, err))
+		return rollback(fmt.Errorf("Could not reset %s: %w", archive.DeliveredFile, err))
 	}
 	st.Identity = &ident
 	// Frühere Schlüssel, die der Server einem anderen Gerät zuordnet: Ihre Archivzeilen gehen nicht mehr mit. Der
@@ -476,7 +476,7 @@ func truncateRunes(s string, n int) string {
 
 // requestsInParts formuliert "1 Anfrage in 1 Paket" bzw. "2 Anfragen in 3 Paketen".
 func requestsInParts(requests, parts int) string {
-	return fmt.Sprintf("%d %s in %d %s", requests, plural(requests, "Anfrage", "Anfragen"), parts, plural(parts, "Paket", "Paketen"))
+	return fmt.Sprintf("%d %s in %d %s", requests, plural(requests, "request", "requests"), parts, plural(parts, "batch", "batches"))
 }
 
 func plural(n int, one, many string) string {
@@ -490,13 +490,13 @@ func plural(n int, one, many string) string {
 func runDisconnect(out io.Writer, dataDir string) int {
 	conn, ok, err := state.LoadConnection(dataDir)
 	if err != nil {
-		fmt.Fprintf(out, "Verbindung nicht lesbar: %v\n", err)
+		fmt.Fprintf(out, "Could not read the connection: %v\n", err)
 		return 1
 	}
 	if !ok {
 		// Ein Absturz während connect kann einen Schlüssel ohne Verbindung hinterlassen haben.
 		_ = removeSecret(dataDir, secret.KindFile) // räumt beide Ablagen
-		fmt.Fprintln(out, "Nicht verbunden.")
+		fmt.Fprintln(out, "Not connected.")
 		return 0
 	}
 	kind := conn.KeyStore
@@ -507,13 +507,13 @@ func runDisconnect(out io.Writer, dataDir string) int {
 	// Auch wenn der Schlüssel nicht zu löschen ist (Schlüsselspeicher dauerhaft weg): Die Verbindung wird
 	// trotzdem getrennt, sonst käme der Nutzer nie mehr davon los.
 	if err := state.RemoveConnection(dataDir); err != nil {
-		fmt.Fprintf(out, "Verbindung nicht gelöscht: %v\n", err)
+		fmt.Fprintf(out, "Could not delete the connection: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(out, "Verbindung zu %s getrennt. Sperre das Gerät „%s“ (Nummer %d) auch auf dem Server, sonst bleibt sein Schlüssel dort gültig.\n",
+	fmt.Fprintf(out, "Disconnected from %s. Also revoke the device \"%s\" (ID %d) on the server, otherwise its key stays valid there.\n",
 		client.Clean(conn.ServerURL), client.Clean(conn.DeviceName), conn.DeviceID)
 	if keyErr != nil {
-		fmt.Fprintf(out, "Achtung: Der Geräteschlüssel wurde nicht gelöscht (%s). Er liegt noch im Schlüsselspeicher – sperre das Gerät unbedingt auf dem Server.\n",
+		fmt.Fprintf(out, "Important: the device key was not deleted (%s). It is still in the keychain – be sure to revoke the device on the server.\n",
 			client.Clean(keyErr.Error()))
 		return 1
 	}
@@ -542,11 +542,11 @@ func infoProblem(err error) string {
 	case errors.As(err, &old):
 		return old.Error() // Meldung des Servers, schon bereinigt
 	case errors.As(err, &retry):
-		return "Server ausgelastet, bitte gleich noch einmal versuchen"
+		return "Server is busy, please try again in a moment"
 	case errors.As(err, &rej) && rej.Status == 404:
-		return "Der Server nennt keine Server-Kennung (Status 404). Meist ist er älter als dieses Plugin; dann muss sein Betreiber ihn aktualisieren. Sonst prüfe die Adresse"
+		return "The server doesn't report a server ID (status 404). Usually it is older than this plugin; then its operator needs to update it. Otherwise, check the address"
 	}
-	return "Server-Kennung nicht abrufbar: " + client.Clean(err.Error())
+	return "Could not get the server ID: " + client.Clean(err.Error())
 }
 
 // sameServer vergleicht zwei gespeicherte Server-Adressen in fester Schreibweise (Host klein, ohne :443, ohne "/"

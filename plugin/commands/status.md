@@ -1,9 +1,9 @@
 ---
-description: Zeigt den Stand des tokenlore-Abgleichs
+description: Shows the state of the tokenlore sync
 argument-hint: "[--next] [--warnings]"
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/bin/tokenlore" status:*)
 disable-model-invocation: true
 ---
 !`sh "${CLAUDE_PLUGIN_ROOT}/bin/tokenlore" status --args '$ARGUMENTS'`
 
-Gib die Ausgabe oben unverändert wieder und füge nichts hinzu.
+Repeat the output above exactly as it is and add nothing.

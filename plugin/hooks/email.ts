@@ -11,18 +11,18 @@ type Choice = {
 }
 
 const LEVELS = [
-  { mode: 'off', name: 'Aus' },
-  { mode: 'short', name: 'Kurz' },
-  { mode: 'full', name: 'Voll' },
+  { mode: 'off', name: 'Off' },
+  { mode: 'short', name: 'Short' },
+  { mode: 'full', name: 'Full' },
 ] as const
 
 // options baut die Optionen des Fensters. Ohne bekannte Adresse nennen sie nur die Stufen.
 export function options(c: Choice): string[] {
   const a = c.account
   return [
-    'Aus – nichts senden',
-    a ? `Kurz – ${a.short}` : 'Kurz – gekürzte Adresse',
-    a ? `Voll – ${a.full}` : 'Voll – ganze Adresse',
+    'Off – send nothing',
+    a ? `Short – ${a.short}` : 'Short – shortened address',
+    a ? `Full – ${a.full}` : 'Full – whole address',
   ]
 }
 
@@ -48,31 +48,31 @@ export async function chooseLevel($: any): Promise<{ text: string } | undefined>
     return undefined
   }
 
-  const current = LEVELS.find(l => l.mode === c.mode)?.name ?? 'Aus'
+  const current = LEVELS.find(l => l.mode === c.mode)?.name ?? 'Off'
   let answer: string
   try {
     answer = await $.ui.ask(
-      `Welche E-Mail-Adresse soll tokenlore senden? Die Stufe gilt für alle Konten; eingestellt ist ${current}.`,
-      { header: 'E-Mail', options: options(c) },
+      `How much of your email address should tokenlore send? The level applies to all accounts; it is set to ${current}.`,
+      { header: 'Email', options: options(c) },
     )
   } catch {
-    return { text: `· Abgebrochen, die Stufe bleibt ${current}.` }
+    return { text: `· Canceled, the level stays ${current}.` }
   }
 
   const level = levelOf(c, answer)
   if (!level) {
-    return { text: `· Nichts gewählt, die Stufe bleibt ${current}.` }
+    return { text: `· Nothing chosen, the level stays ${current}.` }
   }
   // Die Meldungen von `email <stufe>` nennen keine Adresse; sie dürfen in den Chat.
   const failure = await $.process
     .run(['sh', bin, 'email', level.mode])
     .then((r: any) => (r.exitCode === 0 ? '' : firstLine(r)))
-    .catch(async () => ((await shMissing($)) ? 'sh ließ sich nicht starten.' : 'tokenlore lief nicht zu Ende.'))
+    .catch(async () => ((await shMissing($)) ? 'sh could not be started.' : "tokenlore didn't finish."))
   if (failure !== '') {
-    return { text: `✗ Nicht gespeichert, die Stufe bleibt ${current}. ${failure}`.trim() }
+    return { text: `✗ Not saved, the level stays ${current}. ${failure}`.trim() }
   }
 
-  return { text: `✓ E-Mail-Stufe: ${current} → ${level.name}` }
+  return { text: `✓ Email level: ${current} → ${level.name}` }
 }
 
 export const register: Register = on => {

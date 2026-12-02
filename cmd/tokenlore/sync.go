@@ -40,13 +40,13 @@ var backgroundCommand = func() (exe string, args []string) {
 func runSync(args []string, stdout, stderr io.Writer, dataDir, configDir string) int {
 	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	bg := fs.Bool("background", false, "still im Hintergrund abgleichen")
-	endedPath := fs.String("ended", "", "Protokolldatei einer beendeten Sitzung (Hook SessionEnd)")
+	bg := fs.Bool("background", false, "sync quietly in the background")
+	endedPath := fs.String("ended", "", "log file of an ended session (SessionEnd hook)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(stderr, "Aufruf: /tokenlore:sync")
+		fmt.Fprintln(stderr, "Usage: /tokenlore:sync")
 		return 2
 	}
 	if *bg {
@@ -60,7 +60,7 @@ func runSync(args []string, stdout, stderr io.Writer, dataDir, configDir string)
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(stdout, "Ein anderer Abgleich läuft gerade.")
+		fmt.Fprintln(stdout, "Another sync is running right now.")
 		return 0
 	}
 	defer release()
@@ -80,27 +80,27 @@ func runSync(args []string, stdout, stderr io.Writer, dataDir, configDir string)
 
 	conn, ok, err := state.LoadConnection(dataDir)
 	if err != nil {
-		return early(fmt.Sprintf("Verbindung nicht lesbar: %v", err))
+		return early(fmt.Sprintf("Could not read the connection: %v", err))
 	}
 	if !ok {
 		if *bg {
 			return 0
 		}
-		fmt.Fprintln(stderr, "Nicht verbunden. Erst /tokenlore:connect ausführen.")
+		fmt.Fprintln(stderr, "Not connected. Run /tokenlore:connect first.")
 		return 1
 	}
 
 	// Der Fehlertext von secret.Load enthält den Schlüssel nie (nur Ablage, Zeitgrenze oder Prüfsumme).
 	key, err := secret.Load(dataDir, conn.KeyStore, conn.KeySum)
 	if err != nil {
-		code := early(fmt.Sprintf("Geräteschlüssel nicht lesbar: %v, bitte neu koppeln.", err))
+		code := early(fmt.Sprintf("Could not read the device key: %v, please pair again.", err))
 		fmt.Fprintln(stderr, deliver.RepairSteps(client.Clean(conn.ServerURL)))
 		return code
 	}
 	// Ohne passenden Signaturschlüssel geht nichts raus; einen neuen erzeugt erst das Koppeln.
 	st, err := state.Load(dataDir)
 	if err != nil {
-		return early(fmt.Sprintf("Merkzettel nicht lesbar: %v", err))
+		return early(fmt.Sprintf("Could not read the state file: %v", err))
 	}
 	signKey, err := loadSignKey(dataDir, st)
 	if err != nil {
@@ -116,7 +116,7 @@ func runSync(args []string, stdout, stderr io.Writer, dataDir, configDir string)
 	}
 	base, err := client.ParseServerURL(conn.ServerURL)
 	if err != nil {
-		return early(fmt.Sprintf("Gespeicherte Verbindung ungültig: %v", err))
+		return early(fmt.Sprintf("Saved connection is invalid: %v", err))
 	}
 	c, err := connectionClient(base, conn)
 	if err != nil {
@@ -139,7 +139,7 @@ func runSync(args []string, stdout, stderr io.Writer, dataDir, configDir string)
 		}
 		return 1
 	}
-	printSyncResult(stdout, rep, "", "Abgleich fertig: ")
+	printSyncResult(stdout, rep, "", "Sync done: ")
 	return 0
 }
 
@@ -148,35 +148,35 @@ func runSync(args []string, stdout, stderr io.Writer, dataDir, configDir string)
 // Zahl; connect nutzt dieselbe Ausgabe für den ersten Abgleich.
 func printSyncResult(w io.Writer, rep deliver.Report, lead, doneLead string) {
 	if rep.NothingNew || (rep.Requests == 0 && rep.Days == 0) {
-		fmt.Fprint(w, lead+"Nichts Neues.")
+		fmt.Fprint(w, lead+"Nothing new.")
 		if rep.Damaged > 0 {
-			fmt.Fprintf(w, " %d beschädigte Archiv%s ausgesondert.", rep.Damaged, plural(rep.Damaged, "zeile", "zeilen"))
+			fmt.Fprintf(w, " %d damaged archive %s discarded.", rep.Damaged, plural(rep.Damaged, "line", "lines"))
 		}
 		fmt.Fprintln(w)
 		if rep.Foreign > 0 {
-			fmt.Fprintf(w, "Hinweis: %s\n", deliver.ForeignMessage(rep.Foreign))
+			fmt.Fprintf(w, "Note: %s\n", deliver.ForeignMessage(rep.Foreign))
 		}
 		if rep.Held {
-			fmt.Fprintf(w, "Hinweis: %s\n", deliver.MsgHeldForServer)
+			fmt.Fprintf(w, "Note: %s\n", deliver.MsgHeldForServer)
 		}
 		return
 	}
 	fmt.Fprintf(w, "%s%s.", doneLead, requestsInParts(rep.Requests, rep.Parts))
 	if rep.Days > 0 {
-		fmt.Fprintf(w, " %d %s aus der Vorgeschichte.", rep.Days, plural(rep.Days, "Tag", "Tage"))
+		fmt.Fprintf(w, " %d %s from earlier history.", rep.Days, plural(rep.Days, "day", "days"))
 	}
 	if rep.Damaged > 0 {
-		fmt.Fprintf(w, " %d beschädigte Archiv%s ausgesondert.", rep.Damaged, plural(rep.Damaged, "zeile", "zeilen"))
+		fmt.Fprintf(w, " %d damaged archive %s discarded.", rep.Damaged, plural(rep.Damaged, "line", "lines"))
 	}
 	if rep.Warnings > 0 {
-		fmt.Fprintf(w, " %d %s (Texte: /tokenlore:status --warnings).", rep.Warnings, plural(rep.Warnings, "Warnung", "Warnungen"))
+		fmt.Fprintf(w, " %d %s (show them with: /tokenlore:status --warnings).", rep.Warnings, plural(rep.Warnings, "warning", "warnings"))
 	}
 	fmt.Fprintln(w)
 	if rep.Foreign > 0 {
-		fmt.Fprintf(w, "Hinweis: %s\n", deliver.ForeignMessage(rep.Foreign))
+		fmt.Fprintf(w, "Note: %s\n", deliver.ForeignMessage(rep.Foreign))
 	}
 	for _, n := range deliver.Notices(&state.Status{LastKnown: rep.Known, LastElsewhere: rep.Elsewhere, LastLegacyRejected: rep.LegacyRejected, HeldForServer: rep.Held}) {
-		fmt.Fprintf(w, "Hinweis: %s\n", n)
+		fmt.Fprintf(w, "Note: %s\n", n)
 	}
 }
 

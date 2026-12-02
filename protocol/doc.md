@@ -1,118 +1,118 @@
-# Ingest-Protokoll, Version 2
+# Ingest protocol, version 2
 
-Ein Lieferpaket ist ein JSON-Objekt (`Batch`). Es enthält Zahlen und Metadaten, nie Nachrichteninhalte, Werkzeug-Ein- oder -Ausgaben, Dateipfade, Projektnamen oder eine Projekt-Kennung. Texte stehen nur in den Feldern, die die Tabellen unten als Text ausweisen, etwa Modell- und Werkzeugnamen oder kurze Werte in `usage`.
+A delivery batch is a JSON object (`Batch`). It contains numbers and metadata, never message content, tool inputs or outputs, file paths, project names or a project ID. Text appears only in the fields that the tables below mark as text, for example model and tool names or short values in `usage`.
 
-Jede Anfrage, jeder API-Fehler und jeder Tag der Vorgeschichte steht im Archiv des Plugins als signierte Zeile und geht unverändert so an den Server. Der Server nimmt nur Zeilen an, deren Signatur zu einem Signaturschlüssel des liefernden Geräts passt.
+Every request, every API error and every history day is stored in the plugin's archive as a signed line and goes to the server unchanged in that form. The server accepts only lines whose signature matches a signing key of the delivering device.
 
-## Grenzen
+## Limits
 
-| Grenze | Wert |
+| Limit | Value |
 |---|---|
-| Paketgröße (JSON) | ≤ 1 048 576 Byte |
-| Zeilen in `requests` pro Paket (Anfragen und Fehler zusammen) | ≤ 2000 |
-| Vorgeschichte-Tage pro Paket (`legacy_days`) | ≤ 10 000 |
-| Sitzungen pro Paket | ≤ 10 000 |
-| Hülle | JSON-Objekt mit genau den Schlüsseln `z` und `s` |
-| `z` | Text, gültiges UTF-8, ≤ 8192 Byte; ein JSON-Objekt (siehe Inhaltszeile), kompakt: kein Leerraum (Leerzeichen, Tab, Zeilenumbruch, Wagenrücklauf) außerhalb von Texten; kein Schlüssel doppelt in einem Objekt, auf keiner Ebene |
-| `s` | Base64 (Standardalphabet, mit `=`), genau 88 Zeichen, ergibt 64 Byte |
-| Signaturschlüssel (`sign_public_key`, Einträge von `sign_public_keys_previous`) | Base64 (Standardalphabet, mit `=`), genau 44 Zeichen, ergibt 32 Byte |
-| `sign_public_keys_previous` | ≤ 16 Einträge |
-| Signaturschlüssel je Gerät auf dem Server | ≤ 32 verschiedene (alle je gemeldeten zusammen, auch nach dem Zusammenlegen; der zuletzt gemeldete `sign_public_key` bleibt, darüber fallen die ältesten weg, siehe Koppeln) |
-| `sign_public_key_proof` | Base64 (Standardalphabet, mit `=`), genau 88 Zeichen, ergibt 64 Byte |
-| Modellname (`model`, `requested_model`, Schlüssel in `models`) | `^[A-Za-z0-9._-]{1,64}$` |
+| Batch size (JSON) | ≤ 1,048,576 bytes |
+| Lines in `requests` per batch (requests and errors together) | ≤ 2000 |
+| History days per batch (`legacy_days`) | ≤ 10,000 |
+| Sessions per batch | ≤ 10,000 |
+| Envelope | JSON object with exactly the keys `z` and `s` |
+| `z` | text, valid UTF-8, ≤ 8192 bytes; a JSON object (see content line), compact: no whitespace (space, tab, line feed, carriage return) outside strings; no key twice in one object, at any level |
+| `s` | Base64 (standard alphabet, with `=`), exactly 88 characters, decodes to 64 bytes |
+| Signing key (`sign_public_key`, entries of `sign_public_keys_previous`) | Base64 (standard alphabet, with `=`), exactly 44 characters, decodes to 32 bytes |
+| `sign_public_keys_previous` | ≤ 16 entries |
+| Signing keys per device on the server | ≤ 32 distinct (all ever reported together, also after merging; the most recently reported `sign_public_key` stays, beyond that the oldest drop out, see Pairing) |
+| `sign_public_key_proof` | Base64 (standard alphabet, with `=`), exactly 88 characters, decodes to 64 bytes |
+| Model name (`model`, `requested_model`, keys in `models`) | `^[A-Za-z0-9._-]{1,64}$` |
 | `effort`, `entrypoint`, `stop_reason`, `prompt_cache_requested`, `cache_miss_reason`, `error`, `rate_limit_type`, `limit_status`, `overage_status` | `^[A-Za-z0-9_.-]{1,32}$` |
 | `attribution_plugin`, `attribution_agent` | `^[A-Za-z0-9._:-]{1,64}$` |
-| `tool_input_stream_ms`, `thinking_duration_ms` | ganze Zahl 0 – 86 400 000 (Millisekunden) |
-| `api_error_status` | ganze Zahl 100 – 599 |
-| `resets_at` | ganze Zahl 0 – 100 000 000 000 (Unix-Sekunden) |
-| E-Mail | ≤ 254 Zeichen, enthält `@`, keine Steuerzeichen, Unicode-Formatzeichen (Cf, Zl, Zp, Co), Leerzeichen, `<>"` |
-| Kennungen (`*_id`, `uuid`, `parent_uuid`) | `^[A-Za-z0-9._:-]{1,128}$`; `request_id` darf leer sein (manche Backends liefern keine) |
-| Werkzeugname | `^[A-Za-z0-9._:-]{1,128}$`, ≤ 64 Werkzeuge pro Anfrage, Anzahl 1–10 000; andere Namen schreibt das Plugin als `_invalid` |
+| `tool_input_stream_ms`, `thinking_duration_ms` | integer 0 – 86,400,000 (milliseconds) |
+| `api_error_status` | integer 100 – 599 |
+| `resets_at` | integer 0 – 100,000,000,000 (Unix seconds) |
+| Email | ≤ 254 characters, contains `@`, no control characters, Unicode format characters (Cf, Zl, Zp, Co), spaces, `<>"` |
+| IDs (`*_id`, `uuid`, `parent_uuid`) | `^[A-Za-z0-9._:-]{1,128}$`; `request_id` may be empty (some backends send none) |
+| Tool name | `^[A-Za-z0-9._:-]{1,128}$`, ≤ 64 tools per request, count 1 – 10,000; the plugin writes other names as `_invalid` |
 | `cc_version`, `plugin_version` | `^[0-9A-Za-z.+-]{1,32}$` |
 | `min_plugin_version` | `^[0-9]+\.[0-9]+\.[0-9]+$` |
-| Zählfelder in `usage` (Tabelle „Zählwerte“) | ganze Zahl 0 – 100 000 000; `web_search_requests`, `web_fetch_requests` 0 – 10 000 |
-| `usage` sonst | JSON-Objekt; höchstens 4 Ebenen tief (`usage` selbst ist Ebene 1); ≤ 256 Werte insgesamt; Schlüssel `^[A-Za-z0-9_]{1,64}$`; Listen ≤ 64 Einträge; Werte endliche Zahl, `true`, `false`, `null`, Text ≤ 64 Zeichen ohne Steuer- und Unicode-Formatzeichen (Cf, Zl, Zp, Co), Objekt oder Liste |
+| Counter fields in `usage` (table "Counters") | integer 0 – 100,000,000; `web_search_requests`, `web_fetch_requests` 0 – 10,000 |
+| `usage` otherwise | JSON object; at most 4 levels deep (`usage` itself is level 1); ≤ 256 values in total; keys `^[A-Za-z0-9_]{1,64}$`; lists ≤ 64 entries; values are a finite number, `true`, `false`, `null`, text ≤ 64 characters without control and Unicode format characters (Cf, Zl, Zp, Co), object or list |
 | `utc_offset_min` | −840 – 840 |
-| `ts` | `^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$`, nicht vor 2024-01-01 und nicht mehr als 5 min in der Zukunft; das Plugin prüft mit eigener Uhr, der Server mit seiner |
-| `device` | `os` ∈ windows, linux, darwin; `arch` ∈ amd64, arm64; `tz` ladbarer IANA-Name, ≤ 64 Zeichen, nicht `Local`; `plugin_version` wie oben |
-| Vorgeschichte-Tag | `date` `YYYY-MM-DD` von 2024-01-01 bis einschließlich morgen (UTC); Zahlen 0 – 10^12; ≤ 64 Modelle je Tag |
-| `complete_before` | `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (10 Zeichen) und ein gültiges Kalenderdatum; darf in der Zukunft liegen |
-| Gerätename | 1 – 64 Zeichen, gültiges UTF-8, keine Steuer- und Formatzeichen |
-| Geräteschlüssel | `^tl_dk_[A-Za-z0-9_-]{43}$` |
-| `device_source`, `predecessor_source`, `server_id` | `^[0-9a-f]{64}$` (genau 64 Hex-Zeichen, klein) |
-| `predecessor_answer` | `same`, `new` oder `later`, genau so geschrieben |
+| `ts` | `^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$`, not before 2024-01-01 and not more than 5 min in the future; the plugin checks with its own clock, the server with its own |
+| `device` | `os` ∈ windows, linux, darwin; `arch` ∈ amd64, arm64; `tz` a loadable IANA name, ≤ 64 characters, not `Local`; `plugin_version` as above |
+| History day | `date` `YYYY-MM-DD` from 2024-01-01 up to and including tomorrow (UTC); numbers 0 – 10^12; ≤ 64 models per day |
+| `complete_before` | `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (10 characters) and a valid calendar date; may be in the future |
+| Device name | 1 – 64 characters, valid UTF-8, no control or format characters |
+| Device key | `^tl_dk_[A-Za-z0-9_-]{43}$` |
+| `device_source`, `predecessor_source`, `server_id` | `^[0-9a-f]{64}$` (exactly 64 hex characters, lower case) |
+| `predecessor_answer` | `same`, `new` or `later`, spelled exactly like this |
 
-Plugin und Server prüfen jedes Paket nach diesen Regeln, jeder mit einer eigenen Umsetzung; diese Datei ist für beide maßgeblich. Die Umsetzung des Plugins steht in `protocol/validate.go` im Repo tokenlore/tokenlore. Das Plugin lässt ungültige oder falsch signierte Zeilen vor dem Senden weg (mit Warnung), damit eine einzelne Zeile nie den ganzen Abgleich blockiert. Bei einem Konto mit ungültiger Adresse sendet das Plugin das Konto ohne Adresse.
+Plugin and server check every batch against these rules, each with its own implementation; this file is authoritative for both. The plugin's implementation is in `protocol/validate.go` in the repo tokenlore/tokenlore. The plugin leaves out invalid or wrongly signed lines before sending (with a warning), so that a single line never blocks the whole sync. For an account with an invalid address, the plugin sends the account without the address.
 
-## Signierte Zeile
+## Signed line
 
-### Hülle
+### Envelope
 
-Jede Zeile im Archiv und jeder Eintrag in `requests` und `legacy_days` ist eine Hülle:
+Every line in the archive and every entry in `requests` and `legacy_days` is an envelope:
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `z` | string | die Inhaltszeile: ein JSON-Objekt als Text, kompakt in einer Zeile |
-| `s` | string | Ed25519-Signatur über die Inhaltszeile, Base64 |
+| `z` | string | the content line: a JSON object as text, compact on one line |
+| `s` | string | Ed25519 signature over the content line, Base64 |
 
-**Signieren:** Ed25519 nach RFC 8032 (reines Ed25519, kein Ed25519ph), getrennte Signatur von 64 Byte. Signiert werden die Bytes `tokenlore-archiv-v1` + ein Zeilenumbruch (Byte `0x0A`) + die UTF-8-Bytes des dekodierten Werts von `z`, also der Inhaltszeile selbst, nicht ihrer maskierten Form im JSON der Hülle (dort steht `\"` statt `"`). Die Grenze von 8192 Byte gilt für diesen dekodierten Wert. Der Vorsatz sorgt dafür, dass eine Signatur nie für etwas anderes gilt. Go: `ed25519.Sign`; PHP: `sodium_crypto_sign_verify_detached($s, "tokenlore-archiv-v1\n" . $z, $schluessel)`.
+**Signing:** Ed25519 as in RFC 8032 (pure Ed25519, not Ed25519ph), detached signature of 64 bytes. The signed bytes are `tokenlore-archiv-v1` + a line feed (byte `0x0A`) + the UTF-8 bytes of the decoded value of `z`, that is the content line itself, not its escaped form in the envelope's JSON (where `\"` stands for `"`). The 8192-byte limit applies to this decoded value. The prefix makes sure a signature never counts for anything else. Go: `ed25519.Sign`; PHP: `sodium_crypto_sign_verify_detached($s, "tokenlore-archiv-v1\n" . $z, $key)`.
 
-**Lesen:** Der Empfänger dekodiert die Hülle, prüft die Signatur über den dekodierten Text `z` und liest die Felder danach aus genau diesem Text. Es gibt keine nachgebaute Byte-Form: Reihenfolge der Schlüssel und Schreibweise der Zahlen in `z` legt allein das Plugin beim Schreiben fest, und niemand rechnet sie nach. Ins Lieferpaket geht `z` unverändert. Zwei Formregeln prüft der Server zusätzlich, weil JSON-Leser sie verschieden behandeln: `z` ist kompakt (kein Leerraum außerhalb von Texten), und kein Objekt in `z` hat einen Schlüssel doppelt; sonst 400 mit dem Pfad der Zeile. Das Plugin schreibt `z` immer so (Go: `encoding/json` aus Strukturen und Maps).
+**Reading:** The receiver decodes the envelope, checks the signature over the decoded text `z` and then reads the fields from exactly this text. There is no rebuilt byte form: the order of the keys and the way numbers are written in `z` are decided only by the plugin when writing, and nobody recomputes them. `z` goes into the batch unchanged. The server additionally checks two form rules, because JSON readers handle them differently: `z` is compact (no whitespace outside strings), and no object in `z` has a key twice; otherwise 400 with the path of the line. The plugin always writes `z` this way (Go: `encoding/json` from structs and maps).
 
-**Beispielzeile** (eine Anfrage; Testschlüssel, nur für Beispiele und Tests):
+**Example line** (a request; test key, only for examples and tests):
 
 ```json
 {"z":"{\"kind\":\"request\",\"request_id\":\"req_011CBeispiel0000000001\",\"message_id\":\"msg_01Beispiel000000000001\",\"session_id\":\"0d6c5e7a-1f2b-4c3d-9e8f-0a1b2c3d4e5f\",\"uuid\":\"5b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9\",\"parent_uuid\":\"4a0b1c2d-3e4f-4506-9718-293a4b5c6d7e\",\"ts\":\"2026-10-23T21:30:00Z\",\"utc_offset_min\":120,\"model\":\"claude-opus-5-5\",\"requested_model\":\"claude-opus-5-5\",\"effort\":\"medium\",\"entrypoint\":\"cli\",\"cc_version\":\"2.1.309\",\"stop_reason\":\"tool_use\",\"subagent\":false,\"tools\":{\"Bash\":1,\"Read\":1},\"account_id\":\"6f1e2d3c-4b5a-4968-8776-655443322110\",\"prompt_cache_requested\":\"1h\",\"tool_input_stream_ms\":850,\"thinking_duration_ms\":4200,\"attribution_plugin\":\"codecycle\",\"attribution_agent\":\"codecycle:builder\",\"cache_miss_reason\":\"ttl_expired\",\"usage\":{\"input_tokens\":10,\"cache_creation_input_tokens\":300,\"cache_read_input_tokens\":4000,\"output_tokens\":200,\"output_tokens_details\":{\"thinking_tokens\":50},\"server_tool_use\":{\"web_search_requests\":1,\"web_fetch_requests\":0},\"service_tier\":\"standard\",\"cache_creation\":{\"ephemeral_1h_input_tokens\":300,\"ephemeral_5m_input_tokens\":0},\"inference_geo\":\"global\",\"iterations\":[],\"speed\":\"standard\"}}","s":"hv28cJW3XjIMHkOgV+CYeuz3A12Dk9UfYMoup/KgrpX7is7pRdMquB4Q/Mz5xGAYcz6PWbGL1YW5zZCMBeryAw=="}
 ```
 
-Ein Vorgeschichte-Tag mit demselben Schlüssel:
+A history day with the same key:
 
 ```json
 {"z":"{\"kind\":\"day\",\"date\":\"2026-03-14\",\"models\":{\"claude-opus-5-5\":182000,\"claude-haiku-4-5\":4100},\"activity\":{\"messages\":240,\"sessions\":3,\"tool_calls\":57},\"complete_before\":\"2026-10-20\"}","s":"dlyp5qNc5zqK1sfBwAE1iQjWOhCDb/2LL7IWwo+uJm0Znuf2a5BopXYaZkJcFf5nlo+mLnlAgE3nJCFmu71ACw=="}
 ```
 
-Testschlüssel: privater Seed (hex) `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f`, öffentlicher Schlüssel (Base64) `A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=`. Die Signaturen aller Beispielzeilen dieser Datei sind gültig; ändert sich ein Byte von `z`, ist es die Signatur nicht mehr. Kennungen und Zahlen sind erfunden.
+Test key: private seed (hex) `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f`, public key (Base64) `A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=`. The signatures of all example lines in this file are valid; if one byte of `z` changes, the signature is no longer valid. IDs and numbers are made up.
 
-### Inhaltszeile: Anfrage
+### Content line: request
 
-`kind` ist `request`. Eindeutig über (`request_id`, `message_id`), über alle Benutzer. Eine Anfrage steht im Archiv genau einmal und erst, wenn sie fertig ist: In derselben Protokolldatei folgt eine Zeile einer anderen Anfrage mit späterem Zeitpunkt, die Datei hat sich seit mindestens 5 Minuten nicht geändert, oder die Sitzung ist beendet (Hook `SessionEnd`; das gilt auch für die Dateien ihrer Subagenten). Tauchen danach noch Zeilen einer archivierten Anfrage auf, bleibt die Archivzeile unverändert.
+`kind` is `request`. Unique by (`request_id`, `message_id`), across all users. A request is in the archive exactly once, and only when it is finished: in the same log file a line of another request with a later timestamp follows, the file has not changed for at least 5 minutes, or the session has ended (hook `SessionEnd`; this also covers the files of its subagents). If more lines of an archived request show up later, the archive line stays unchanged.
 
-Die Inhaltszeile enthält nur die Schlüssel dieser Tabelle; ein anderer Schlüssel ist ein Fehler. Optionale Felder fehlen ganz, wenn das Protokoll den Wert nicht hat; ein optionaler Text (`uuid`, `parent_uuid`, `requested_model`, `effort`, `entrypoint`, `cc_version`, `stop_reason`, `prompt_cache_requested`, `attribution_plugin`, `attribution_agent`, `cache_miss_reason`) und eine optionale Dauer (`tool_input_stream_ms`, `thinking_duration_ms`) fehlen auch, wenn sie ihre Grenze verletzen. Verletzt ein anderes Feld seine Grenze oder wird die Zeile länger als 8192 Byte, übernimmt das Plugin die Anfrage nicht und zählt sie als Warnung.
+The content line contains only the keys of this table; any other key is an error. Optional fields are left out entirely when the log does not have the value; an optional text (`uuid`, `parent_uuid`, `requested_model`, `effort`, `entrypoint`, `cc_version`, `stop_reason`, `prompt_cache_requested`, `attribution_plugin`, `attribution_agent`, `cache_miss_reason`) and an optional duration (`tool_input_stream_ms`, `thinking_duration_ms`) are also left out when they break their limit. If any other field breaks its limit, or the line gets longer than 8192 bytes, the plugin does not take the request and counts it as a warning.
 
-| Feld | Typ | Pflicht | Grenze | Herkunft im Protokoll von Claude Code |
+| Field | Type | Required | Limit | Source in the Claude Code log |
 |---|---|---|---|---|
-| `kind` | string | ja | `request` | – |
-| `request_id` | string | ja | Kennung, darf leer sein | `requestId` |
-| `message_id` | string | ja | Kennung | `message.id` |
-| `session_id` | string | ja | Kennung | `sessionId` |
-| `uuid` | string | nein | Kennung | `uuid` der ersten Protokollzeile der Anfrage |
-| `parent_uuid` | string | nein | Kennung | `parentUuid` der ersten Protokollzeile der Anfrage |
-| `ts` | string | ja | siehe `ts` | `timestamp` der ersten Protokollzeile, in UTC |
-| `utc_offset_min` | int | ja | −840 – 840 | Ortszeit-Versatz des Geräts zu diesem Zeitpunkt in Minuten |
-| `model` | string | ja | Modellname, nicht `<synthetic>` | `message.model` |
-| `requested_model` | string | nein | Modellname | `requestedModel` |
-| `effort` | string | nein | wie `effort` | `effort` |
-| `entrypoint` | string | nein | wie `entrypoint` | `entrypoint`, z. B. `cli` |
-| `cc_version` | string | nein | wie `cc_version` | `version` (Claude-Code-Version) |
-| `stop_reason` | string | nein | wie `stop_reason` | letzter nicht leerer `message.stop_reason` |
-| `subagent` | bool | ja | – | Anfrage eines Subagenten (Datei unter `subagents/` oder `isSidechain: true`) |
-| `tools` | {Name: Anzahl} | nein | Werkzeugname, Anzahl | Namen der `tool_use`-Blöcke aus `message.content` mit Anzahl; nur die Namen, nie die Eingaben |
-| `account_id` | string | nein | Kennung | eine Sitzung hat genau ein Konto: hat die Sitzung schon ein Konto im Archiv (gleicher oder voriger Monat), dieses; sonst das Konto beim Sitzungsstart (`sitzungen.jsonl`), sonst `ownerAccountUuid`, sonst das Konto der Sitzung, die archiviert. Konto einer Sitzung: das, das die Desktop-App in `CLAUDE_CODE_ACCOUNT_UUID` übergibt, sonst `oauthAccount.accountUuid` aus `.claude.json` |
-| `prompt_cache_requested` | string | nein | wie `effort` | `promptCacheRequested`, etwa `1h` oder `5m` |
-| `tool_input_stream_ms` | int | nein | 0 – 86 400 000 | `toolInputStreamMs` |
-| `thinking_duration_ms` | int | nein | 0 – 86 400 000 | `thinkingDurationMs` |
-| `attribution_plugin` | string | nein | `^[A-Za-z0-9._:-]{1,64}$` | `attributionPlugin` |
-| `attribution_agent` | string | nein | `^[A-Za-z0-9._:-]{1,64}$` | `attributionAgent`, etwa `codecycle:builder` |
-| `cache_miss_reason` | string | nein | wie `effort` | `message.diagnostics.cache_miss_reason.type` |
-| `usage` | object | ja | siehe `usage` | der Block `message.usage` der Protokollzeile dieser Anfrage mit dem größten `output_tokens`, bei Gleichstand der letzten |
+| `kind` | string | yes | `request` | – |
+| `request_id` | string | yes | ID, may be empty | `requestId` |
+| `message_id` | string | yes | ID | `message.id` |
+| `session_id` | string | yes | ID | `sessionId` |
+| `uuid` | string | no | ID | `uuid` of the request's first log line |
+| `parent_uuid` | string | no | ID | `parentUuid` of the request's first log line |
+| `ts` | string | yes | see `ts` | `timestamp` of the first log line, in UTC |
+| `utc_offset_min` | int | yes | −840 – 840 | the device's local time offset at that moment, in minutes |
+| `model` | string | yes | model name, not `<synthetic>` | `message.model` |
+| `requested_model` | string | no | model name | `requestedModel` |
+| `effort` | string | no | like `effort` | `effort` |
+| `entrypoint` | string | no | like `entrypoint` | `entrypoint`, e.g. `cli` |
+| `cc_version` | string | no | like `cc_version` | `version` (Claude Code version) |
+| `stop_reason` | string | no | like `stop_reason` | last non-empty `message.stop_reason` |
+| `subagent` | bool | yes | – | request from a subagent (file under `subagents/` or `isSidechain: true`) |
+| `tools` | {name: count} | no | tool name, count | names of the `tool_use` blocks from `message.content` with their counts; only the names, never the inputs |
+| `account_id` | string | no | ID | a session has exactly one account: if the session already has an account in the archive (same or previous month), that one; otherwise the account at session start (`sitzungen.jsonl`), otherwise `ownerAccountUuid`, otherwise the account of the session doing the archiving. Account of a session: the one the desktop app passes in `CLAUDE_CODE_ACCOUNT_UUID`, otherwise `oauthAccount.accountUuid` from `.claude.json` |
+| `prompt_cache_requested` | string | no | like `effort` | `promptCacheRequested`, e.g. `1h` or `5m` |
+| `tool_input_stream_ms` | int | no | 0 – 86,400,000 | `toolInputStreamMs` |
+| `thinking_duration_ms` | int | no | 0 – 86,400,000 | `thinkingDurationMs` |
+| `attribution_plugin` | string | no | `^[A-Za-z0-9._:-]{1,64}$` | `attributionPlugin` |
+| `attribution_agent` | string | no | `^[A-Za-z0-9._:-]{1,64}$` | `attributionAgent`, e.g. `codecycle:builder` |
+| `cache_miss_reason` | string | no | like `effort` | `message.diagnostics.cache_miss_reason.type` |
+| `usage` | object | yes | see `usage` | the block `message.usage` of the request's log line with the largest `output_tokens`, on a tie the last one |
 
-Die sechs Felder von `prompt_cache_requested` bis `cache_miss_reason` stammen aus der Protokollzeile, aus der auch `usage` stammt; fehlt ein Feld dort, aus der letzten Zeile der Anfrage, die es hat. Eine Anfrage mit einem dieser Felder braucht das Merkmal `request_details` des Servers (siehe „Server-Kennung“).
+The six fields from `prompt_cache_requested` to `cache_miss_reason` come from the log line that `usage` comes from; if a field is missing there, from the last line of the request that has it. A request with one of these fields needs the server feature `request_details` (see "Server ID").
 
-**`usage`** ist der ganze Block aus dem Protokoll, damit neue Token-Arten ohne neues Plugin erhalten bleiben. Vor dem Signieren bringt das Plugin ihn in die Grenzen: Texte über 64 Zeichen werden auf 64 Zeichen gekürzt, Listen über 64 Einträge auf 64 Einträge; Schlüssel mit anderem Muster, Objekte und Listen jenseits der vierten Ebene, Werte über 256 hinaus (gezählt in alphabetischer Reihenfolge der Schlüssel, ein Objekt oder eine Liste vor ihrem Inhalt), Texte mit Steuer- und Formatzeichen und nicht endliche Zahlen fallen weg, ebenso ein Zählwert `null` (er gilt dann als 0). Eine Zeile im Archiv verletzt die Grenzen deshalb nie.
+**`usage`** is the whole block from the log, so that new token types are kept without a new plugin. Before signing, the plugin brings it within the limits: text over 64 characters is cut to 64 characters, lists over 64 entries to 64 entries; keys with another pattern, objects and lists beyond the fourth level, values beyond 256 (counted in alphabetical order of the keys, an object or list before its content), text with control and format characters and non-finite numbers are dropped, and so is a counter that is `null` (it then counts as 0). So a line in the archive never breaks the limits.
 
-**Zählwerte:** Plugin und Server lesen die Zahlen einer Anfrage so aus `usage`; fehlt ein Wert, gilt 0:
+**Counters:** Plugin and server read the numbers of a request from `usage` like this; a missing value counts as 0:
 
-| Zählwert | Pfad in `usage` |
+| Counter | Path in `usage` |
 |---|---|
 | `input` | `input_tokens` |
 | `output` | `output_tokens` |
@@ -124,320 +124,322 @@ Die sechs Felder von `prompt_cache_requested` bis `cache_miss_reason` stammen au
 | `web_search` | `server_tool_use.web_search_requests` |
 | `web_fetch` | `server_tool_use.web_fetch_requests` |
 
-Ein Zählwert, der da ist, aber keine ganze Zahl in seiner Grenze ist, ist ein Fehler. Die übrigen Schlüssel der obersten Ebene von `usage` mit Zahl oder Text als Wert (etwa `service_tier`, `speed`, `inference_geo`) gelten als `extra`: alphabetisch, höchstens 16.
+A counter that is present but is not an integer within its limit is an error. The other top-level keys of `usage` with a number or text as value (for example `service_tier`, `speed`, `inference_geo`) count as `extra`: alphabetical, at most 16.
 
-**Nie in einer Inhaltszeile:** `message.content` (außer den Werkzeugnamen einer Anfrage), `apiError`, `wireToolInputs`, `wireIngestContext`, `cwd`, `gitBranch` und jedes andere Feld außerhalb der Tabellen der Inhaltszeilen. Neue Felder in den Protokollen nimmt das Plugin nicht auf, es meldet nur ihren Namen in `status`: Schlüssel der obersten Ebene und von `message` (als `message.<Name>`) in Zeilen einer Anfrage, die weder auf seiner Liste bekannter noch auf seiner Sperrliste stehen; Namen mit anderen Zeichen als `A–Z`, `a–z`, `0–9`, `_` und `-` übergeht es, längere als 64 Zeichen kürzt es.
+**Never in a content line:** `message.content` (except the tool names of a request), `apiError`, `wireToolInputs`, `wireIngestContext`, `cwd`, `gitBranch` and any other field outside the tables of the content lines. The plugin does not take new fields from the logs; it only reports their names in `status`: top-level keys and keys of `message` (as `message.<name>`) in lines of a request that are neither on its list of known fields nor on its block list. It skips names with characters other than `A–Z`, `a–z`, `0–9`, `_` and `-`, and cuts names longer than 64 characters.
 
-### Inhaltszeile: Fehler
+### Content line: error
 
-`kind` ist `error`. Eine Fehlerzeile hält einen API-Fehler fest: eine Protokollzeile mit `isApiErrorMessage: true` und `message.model` `<synthetic>`. Sie trägt nur feste Werte und Zahlen, nie den Fehlertext `apiError` und nie `message.content`; ein Modell hat sie nicht.
+`kind` is `error`. An error line records an API error: a log line with `isApiErrorMessage: true` and `message.model` `<synthetic>`. It carries only fixed values and numbers, never the error text `apiError` and never `message.content`; it has no model.
 
-Eindeutig über (`request_id`, `message_id`) unter den Fehlerzeilen, über alle Benutzer. Wiederholte Lieferung und Vorrang gelten wie bei Anfragen (siehe „Prüfregeln des Servers“). Fehlerzeilen stehen in denselben Archivdateien wie Anfragen und gehen im Paket in `requests` mit; der Server unterscheidet nach `kind`. Eine Fehlerzeile braucht das Merkmal `request_details` des Servers (siehe „Server-Kennung“).
+Unique by (`request_id`, `message_id`) among the error lines, across all users. Repeated delivery and precedence work as for requests (see "Server validation rules"). Error lines are in the same archive files as requests and go into `requests` in the batch; the server tells them apart by `kind`. An error line needs the server feature `request_details` (see "Server ID").
 
-Die Inhaltszeile enthält nur die Schlüssel dieser Tabelle; ein anderer Schlüssel ist ein Fehler. Optionale Felder fehlen ganz, wenn das Protokoll den Wert nicht hat oder er seine Grenze verletzt.
+The content line contains only the keys of this table; any other key is an error. Optional fields are left out entirely when the log does not have the value or it breaks its limit.
 
-| Feld | Typ | Pflicht | Grenze | Herkunft im Protokoll von Claude Code |
+| Field | Type | Required | Limit | Source in the Claude Code log |
 |---|---|---|---|---|
-| `kind` | string | ja | `error` | – |
-| `request_id` | string | ja | Kennung, darf leer sein | `requestId` |
-| `message_id` | string | ja | Kennung | `message.id` |
-| `session_id` | string | ja | Kennung | `sessionId` |
-| `uuid` | string | nein | Kennung | `uuid` |
-| `parent_uuid` | string | nein | Kennung | `parentUuid` |
-| `ts` | string | ja | siehe `ts` | `timestamp`, in UTC |
-| `utc_offset_min` | int | ja | −840 – 840 | wie bei einer Anfrage |
-| `entrypoint` | string | nein | wie `entrypoint` | `entrypoint` |
-| `cc_version` | string | nein | wie `cc_version` | `version` |
-| `subagent` | bool | ja | – | wie bei einer Anfrage |
-| `account_id` | string | nein | Kennung | wie bei einer Anfrage |
-| `api_error_status` | int | nein | 100 – 599 | `apiErrorStatus` (HTTP-Status) |
-| `error` | string | nein | wie `effort` | `error`, etwa `rate_limit` |
-| `rate_limit_type` | string | nein | wie `effort` | `quotaLimits.rateLimitType` |
-| `limit_status` | string | nein | wie `effort` | `quotaLimits.status` |
-| `overage_status` | string | nein | wie `effort` | `quotaLimits.overageStatus` |
-| `is_using_overage` | bool | nein | – | `quotaLimits.isUsingOverage` |
-| `resets_at` | int | nein | 0 – 100 000 000 000 | `quotaLimits.resetsAt` (Unix-Sekunden) |
+| `kind` | string | yes | `error` | – |
+| `request_id` | string | yes | ID, may be empty | `requestId` |
+| `message_id` | string | yes | ID | `message.id` |
+| `session_id` | string | yes | ID | `sessionId` |
+| `uuid` | string | no | ID | `uuid` |
+| `parent_uuid` | string | no | ID | `parentUuid` |
+| `ts` | string | yes | see `ts` | `timestamp`, in UTC |
+| `utc_offset_min` | int | yes | −840 – 840 | as for a request |
+| `entrypoint` | string | no | like `entrypoint` | `entrypoint` |
+| `cc_version` | string | no | like `cc_version` | `version` |
+| `subagent` | bool | yes | – | as for a request |
+| `account_id` | string | no | ID | as for a request |
+| `api_error_status` | int | no | 100 – 599 | `apiErrorStatus` (HTTP status) |
+| `error` | string | no | like `effort` | `error`, e.g. `rate_limit` |
+| `rate_limit_type` | string | no | like `effort` | `quotaLimits.rateLimitType` |
+| `limit_status` | string | no | like `effort` | `quotaLimits.status` |
+| `overage_status` | string | no | like `effort` | `quotaLimits.overageStatus` |
+| `is_using_overage` | bool | no | – | `quotaLimits.isUsingOverage` |
+| `resets_at` | int | no | 0 – 100,000,000,000 | `quotaLimits.resetsAt` (Unix seconds) |
 
-**Beispielzeile** (ein API-Fehler; Testschlüssel wie oben):
+**Example line** (an API error; test key as above):
 
 ```json
 {"z":"{\"kind\":\"error\",\"request_id\":\"req_011CBeispiel0000000002\",\"message_id\":\"msg_01Beispiel000000000002\",\"session_id\":\"0d6c5e7a-1f2b-4c3d-9e8f-0a1b2c3d4e5f\",\"uuid\":\"6c2d3e4f-5061-4728-93a4-b5c6d7e8f9a0\",\"parent_uuid\":\"5b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9\",\"ts\":\"2026-10-23T21:31:00Z\",\"utc_offset_min\":120,\"entrypoint\":\"cli\",\"cc_version\":\"2.1.309\",\"subagent\":false,\"account_id\":\"6f1e2d3c-4b5a-4968-8776-655443322110\",\"api_error_status\":429,\"error\":\"rate_limit\",\"rate_limit_type\":\"five_hour\",\"limit_status\":\"rejected\",\"overage_status\":\"disabled\",\"is_using_overage\":false,\"resets_at\":1792800000}","s":"nOuq0dtyHwV4JjVZAYiv0ShJYBw8cWDWHas1Guz+0Dfs4YgTPzlz9hHdFI5qBe2iwDXLYssSTTljPwgWQRgHCA=="}
 ```
 
-### Inhaltszeile: Vorgeschichte-Tag
+### Content line: history day
 
-`kind` ist `day`. Ein Tageswert aus `stats-cache.json` für einen Tag, an dem es keine Einzelanfrage gibt, verglichen nach dem lokalen Datum wie in `stats-cache.json`. Das Plugin übernimmt die Vorgeschichte einmal ins Archiv. Konto unbekannt.
+`kind` is `day`. A daily total from `stats-cache.json` for a day with no single request, compared by the local date as in `stats-cache.json`. The plugin takes the history into the archive once. Account unknown.
 
-| Feld | Typ | Pflicht | Grenze | Bedeutung |
+| Field | Type | Required | Limit | Meaning |
 |---|---|---|---|---|
-| `kind` | string | ja | `day` | – |
-| `date` | string | ja | siehe Vorgeschichte-Tag | lokales Datum aus `stats-cache.json` |
-| `models` | {Modellname: Tokens} | nein | ≤ 64 Modelle, Tokens 0 – 10^12 | Tokens je Modell an diesem Tag |
-| `activity` | object | nein | Felder `messages`, `sessions`, `tool_calls`, je 0 – 10^12, alle drei Pflicht | Aktivität an diesem Tag |
-| `complete_before` | string | nein | siehe `complete_before` | `lastComputedDate` aus `stats-cache.json` beim Übernehmen |
+| `kind` | string | yes | `day` | – |
+| `date` | string | yes | see history day | local date from `stats-cache.json` |
+| `models` | {model name: tokens} | no | ≤ 64 models, tokens 0 – 10^12 | tokens per model on this day |
+| `activity` | object | no | fields `messages`, `sessions`, `tool_calls`, each 0 – 10^12, all three required | activity on this day |
+| `complete_before` | string | no | see `complete_before` | `lastComputedDate` from `stats-cache.json` when the history was taken in |
 
-Mindestens eines von `models` und `activity` ist da. Andere Schlüssel sind ein Fehler.
+At least one of `models` and `activity` is present. Other keys are an error.
 
 ## Batch
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `v` | int | Protokollversion, `2` |
-| `device` | DeviceInfo | liefernde Maschine |
-| `accounts` | Account[] | nur im ersten Paket einer Lieferung |
-| `sessions` | Session[] | eine Sitzung steht im Paket ihrer ersten Anfrage |
-| `requests` | Hülle[] | Anfragen und API-Fehler, je Hülle eine Inhaltszeile mit `kind: request` oder `kind: error` |
-| `legacy_days` | Hülle[] | Vorgeschichte-Tage, je Hülle eine Inhaltszeile mit `kind: day` |
+| `v` | int | protocol version, `2` |
+| `device` | DeviceInfo | delivering machine |
+| `accounts` | Account[] | only in the first batch of a delivery |
+| `sessions` | Session[] | a session is in the batch of its first request |
+| `requests` | envelope[] | requests and API errors, one content line with `kind: request` or `kind: error` per envelope |
+| `legacy_days` | envelope[] | history days, one content line with `kind: day` per envelope |
 
-Eine Hülle in `requests` mit `kind: day` oder in `legacy_days` mit `kind: request` oder `kind: error` ist ein Fehler.
+An envelope in `requests` with `kind: day`, or in `legacy_days` with `kind: request` or `kind: error`, is an error.
 
 ## DeviceInfo
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
 | `os` | string | `windows`, `linux`, `darwin` |
 | `arch` | string | `amd64`, `arm64` |
-| `tz` | string | IANA-Zeitzone, z. B. `Europe/Berlin` |
-| `plugin_version` | string | Version des Plugins |
+| `tz` | string | IANA time zone, e.g. `Europe/Berlin` |
+| `plugin_version` | string | version of the plugin |
 
 ## Account
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `account_id` | string | `accountUuid` des Claude-Kontos |
-| `email_mode` | string | `off`, `short` oder `full` |
-| `email` | string | nur bei `short` (gekürzt, z. B. `ma…@beispiel.de`) oder `full` |
+| `account_id` | string | `accountUuid` of the Claude account |
+| `email_mode` | string | `off`, `short` or `full` |
+| `email` | string | only with `short` (shortened, e.g. `ma…@example.com`) or `full` |
 
-Die volle Adresse steht im Archiv einmal je Konto in `konten.jsonl`; die eingestellte Stufe entscheidet beim Senden, was davon in `email` geht. `email_mode: off` ⇒ der Server löscht eine gespeicherte Adresse dieses Kontos.
+The full address is in the archive once per account in `konten.jsonl`; the chosen level decides at sending time what of it goes into `email`. `email_mode: off` ⇒ the server deletes a stored address of this account.
 
 ## Session
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `session_id` | string | Sitzungs-ID von Claude Code |
-| `cc_version` | string | Claude-Code-Version |
-| `account_id` | string | Konto, falls bekannt |
+| `session_id` | string | Claude Code session ID |
+| `cc_version` | string | Claude Code version |
+| `account_id` | string | account, if known |
 
-Sitzungen haben keine eigene Archivzeile und keine Signatur: Das Plugin leitet sie aus den Inhaltszeilen der Lieferung ab, je `session_id` einmal, `cc_version` und `account_id` aus der Anfrage dieser Sitzung mit dem frühesten `ts`.
+Sessions have no archive line of their own and no signature: the plugin derives them from the content lines of the delivery, once per `session_id`, with `cc_version` and `account_id` from the request of this session with the earliest `ts`.
 
-Eine Sitzung liegt auf dem Server genau einmal, über alle Benutzer: Sie gehört dem Benutzer, der sie zuerst geliefert hat (als Sitzung oder mit einer Anfrage darin). Liefert ein anderer Benutzer dieselbe `session_id`, übergeht der Server die Sitzung und alle Anfragen darin (siehe **Vorrang**).
+A session exists on the server exactly once, across all users: it belongs to the user who delivered it first (as a session or with a request in it). If another user delivers the same `session_id`, the server skips the session and all requests in it (see **Precedence**).
 
-Ein Konto wird bei einem Benutzer nur gespeichert, wenn er eine eigene Anfrage oder Sitzung mit dieser `account_id` hat (schon gespeichert oder im selben Paket). Konten im ersten Paket einer Lieferung, deren eigene Anfragen erst in einem späteren Paket kommen, entstehen deshalb mit der nächsten Lieferung, die die Kontenliste schickt.
+An account is stored for a user only if that user has a request or session of their own with this `account_id` (already stored or in the same batch). Accounts in the first batch of a delivery whose own requests come only in a later batch are therefore created with the next delivery that sends the account list.
 
-## Prüfregeln des Servers
+## Server validation rules
 
-Der Server prüft eine Lieferung in dieser Reihenfolge und weist bei jedem Verstoß die ganze Lieferung ab, ohne etwas zu speichern:
+The server checks a delivery in this order and rejects the whole delivery on any violation, without storing anything:
 
-1. Geräteschlüssel (401, siehe Liefern).
-2. **Mindestversion:** Ist `device.plugin_version` älter als die Mindestversion des Servers, antwortet er mit 426 (siehe Mindestversion).
-3. Paketform und Grenzen (400).
-4. **Signatur je Zeile:** Jede Hülle in `requests` und `legacy_days` braucht eine Signatur `s`, die zu einem Signaturschlüssel des liefernden Geräts passt (siehe Signaturschlüssel eines Geräts). Fehlt `s`, ist es kein gültiges Base64 von 64 Byte oder passt es zu keinem Schlüssel, antwortet er mit 400 und dem Pfad der Hülle, etwa `requests[3].s`. Eine nachträglich geänderte Zeile, eine Zeile mit fremdem Schlüssel oder ohne Signatur kommt so nie in die Datenbank.
-5. **Inhaltszeile:** `z` ist gültiges JSON, ein Objekt mit genau den erlaubten Schlüsseln und Werten in ihren Grenzen; sonst 400 mit Pfad, etwa `requests[3].z.usage.input_tokens`.
+1. Device key (401, see Delivery).
+2. **Minimum version:** if `device.plugin_version` is older than the server's minimum version, it answers with 426 (see Minimum version).
+3. Batch form and limits (400).
+4. **Signature per line:** every envelope in `requests` and `legacy_days` needs a signature `s` that matches a signing key of the delivering device (see Signing keys of a device). If `s` is missing, is not valid Base64 of 64 bytes, or matches no key, it answers with 400 and the path of the envelope, for example `requests[3].s`. A line edited later, a line with someone else's key or a line without a signature therefore never reaches the database.
+5. **Content line:** `z` is valid JSON, an object with exactly the allowed keys and values within their limits; otherwise 400 with path, for example `requests[3].z.usage.input_tokens`.
 
-Danach speichert er je Anfrage und je Vorgeschichte-Tag die Inhaltszeile `z` und die Signatur `s` unverändert, dazu die daraus gelesenen Werte.
+Then, per request and per history day, it stores the content line `z` and the signature `s` unchanged, plus the values read from it.
 
-**Signaturschlüssel eines Geräts:** Der Server kennt je Gerät die Signaturschlüssel, die es beim Koppeln gemeldet hat, als `sign_public_key` oder in `sign_public_keys_previous`, auch die an gesperrten Geräteschlüsseln, höchstens 32 (siehe Koppeln, „Obergrenze je Gerät“).
+**Signing keys of a device:** The server knows, per device, the signing keys it reported when pairing, as `sign_public_key` or in `sign_public_keys_previous`, including those on revoked device keys, at most 32 (see Pairing, "Limit per device").
 
-Ein Signaturschlüssel gehört genau einem Gerät, über alle Geräte und Benutzer des Servers. Einen früheren Schlüssel, der schon einem anderen Gerät gehört, übernimmt der Server nicht; `sign_public_key` mit Besitznachweis bekommt immer das koppelnde Gerät (siehe Koppeln). <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
+A signing key belongs to exactly one device, across all devices and users of the server. The server does not take an earlier key that already belongs to another device; `sign_public_key` with proof of possession always goes to the pairing device (see Pairing). <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
 
-Eine Zeile gilt, wenn einer der Schlüssel des Geräts passt; zuerst prüft der Server den Schlüssel, der am liefernden Geräteschlüssel gemeldet wurde. Beim Zusammenlegen zweier Geräte behält das Ziel die Signaturschlüssel beider, auch dann gilt die Obergrenze. Zeilen werden nie neu signiert: Alte Zeilen bleiben mit dem alten Schlüssel gültig.
+A line is valid if one of the device's keys matches; the server first checks the key that was reported with the delivering device key. When two devices are merged, the target keeps the signing keys of both; the limit applies there too. Lines are never re-signed: old lines stay valid with the old key.
 
-**Wiederholte Lieferung:** Kommt eine Anfrage, die der Server schon gespeichert hat, erneut (gleiche `request_id` und `message_id`, vom selben Benutzer), ändert er nichts: Die zuerst gespeicherte Zeile bleibt samt Signatur, auch wenn die neue Zeile andere Zahlen trägt. Die Antwort zählt sie in `known_requests`. Dasselbe gilt für einen Vorgeschichte-Tag, den das Gerät schon hat: Die erste Zeile bleibt als Ganzes, ein Maximum je Feld gibt es nicht. Gespeicherte Werte und Signatur gehören immer zu genau einer Zeile.
+**Repeated delivery:** If a request the server has already stored comes again (same `request_id` and `message_id`, from the same user), it changes nothing: the line stored first stays, with its signature, even if the new line carries different numbers. The answer counts it in `known_requests`. The same goes for a history day the device already has: the first line stays as a whole; there is no per-field maximum. Stored values and signature always belong to exactly one line.
 
-**Vorrang:** Jede Anfrage liegt auf dem Server genau einmal. Wer sie zuerst liefert, besitzt sie; Sendungen eines anderen Benutzers ändern an ihr nichts. Gehört die Sitzung schon einem anderen Benutzer, übergeht der Server auch neue Anfragen darin. Das Übergangene wird nicht gespeichert und nicht abgelehnt: Die Lieferung gilt als erfolgreich, die Antwort nennt nur die Anzahl (`elsewhere_requests`), nie Benutzer, Gerät oder Zahlen des anderen. Dasselbe Gerät oder ein anderes Gerät desselben Benutzers ist kein anderer Benutzer: Dort gilt die wiederholte Lieferung.
+**Precedence:** Every request exists on the server exactly once. Whoever delivers it first owns it; deliveries from another user change nothing about it. If the session already belongs to another user, the server also skips new requests in it. What is skipped is neither stored nor rejected: the delivery counts as successful, and the answer gives only the number (`elsewhere_requests`), never the other user's name, device or numbers. The same device or another device of the same user is not another user: the rules for repeated delivery apply there.
 
-### Vorgeschichte auf dem Server
+### History on the server
 
-Der Server verwendet einen Vorgeschichte-Tag nur für Tage (je Gerät und lokalem Datum), an denen dieses Gerät keine Einzelanfragen geliefert hat; das lokale Datum einer Anfrage ergibt sich aus `ts` und `utc_offset_min`. Sonst würde doppelt gezählt.
+The server uses a history day only for days (per device and local date) on which this device delivered no single requests; the local date of a request follows from `ts` and `utc_offset_min`. Otherwise it would count twice.
 
-**Gleiche Tage anderer Geräte:** Hat das liefernde Gerät für `date` noch keine Zeile und hat ein anderes Gerät, gleich welchen Benutzers, für denselben Tag genau dieselben `models` (gleiche Modelle mit gleichen Tokens), weist der Server diesen Tag ab: Er ist dieselbe Vorgeschichte, etwa von einem kopierten `~/.claude`. Ein Tag ohne `models` oder nur mit Tokens 0 wird nie abgewiesen. Der Rest der Lieferung wird gespeichert; die Antwort nennt die abgewiesenen Tage (`legacy_rejected_days`). Verschiedene Werte am selben Tag auf zwei Geräten zählen beide. Werden zwei Geräte mit demselben Tag zusammengelegt, bleibt die Zeile mit der größeren Summe der Tokens in `models` als Ganzes samt Signatur.
+**Same days on other devices:** If the delivering device has no line for `date` yet and another device, of any user, has exactly the same `models` for the same day (same models with the same tokens), the server rejects this day: it is the same history, for example from a copied `~/.claude`. A day without `models` or with only 0 tokens is never rejected. The rest of the delivery is stored; the answer lists the rejected days (`legacy_rejected_days`). Different values on the same day on two devices both count. When two devices with the same day are merged, the line with the larger sum of tokens in `models` stays, as a whole, with its signature.
 
-**Abgeschlossene Tage:** `complete_before` sagt, bis wohin `stats-cache.json` beim Übernehmen fertig gerechnet war. Ein Tag gilt als abgeschlossen, wenn er vor diesem Datum und vor dem heutigen Tag (UTC) liegt; ein Datum in der Zukunft wirkt also nur bis heute. Fehlt das Feld, gilt der Tag nicht als abgeschlossen. Ein einmal abgeschlossener Tag bleibt abgeschlossen.
+**Finished days:** `complete_before` says up to when `stats-cache.json` had been fully computed when the history was taken in. A day counts as finished if it is before this date and before today (UTC); so a date in the future only takes effect up to today. If the field is missing, the day does not count as finished. A day that was once finished stays finished.
 
-## Server-Kennung
+## Server ID
 
-`GET /api/plugin/info`, öffentlich, ohne Geräteschlüssel, mit Grenze je IP-Adresse.
+`GET /api/plugin/info`, public, without device key, rate-limited per IP address.
 
-Antwort 200, JSON:
+Answer 200, JSON:
 
-- `server_id` (string): Kennung dieses Servers, 64 Hex-Zeichen, klein (32 zufällige Byte). Sie entsteht bei der Einrichtung, steht in der Datenbank und ändert sich nie; ein Umzug mit derselben Datenbank behält sie.
-- `min_plugin_version` (string): die älteste Plugin-Version, die der Server annimmt, `x.y.z`
-- `features` (Liste von Texten): Merkmale, die der Server über die Grundform des Protokolls hinaus kennt. Fehlt das Feld, gilt eine leere Liste. Unbekannte Einträge übergeht das Plugin. Bekannt ist:
-  - `predecessor`: Der Server nimmt beim Koppeln `predecessor_source` und `predecessor_answer` an und kann nach dem Vorgänger fragen (siehe „Koppeln“, „Vorgänger“). Ein Server ohne dieses Merkmal lehnt die beiden Felder als unbekannt mit 400 ab; das Plugin sendet sie ihm deshalb nie.
-  - `request_details`: Der Server nimmt die Felder `prompt_cache_requested`, `tool_input_stream_ms`, `thinking_duration_ms`, `attribution_plugin`, `attribution_agent` und `cache_miss_reason` der Anfragezeile und Zeilen der Art `error` an. Ein Server ohne dieses Merkmal lehnt beides mit 400 ab (unbekannter Schlüssel, unbekannte Art); wie das Plugin dann liefert, steht unter „Liefern aus dem Archiv“.
+- `server_id` (string): ID of this server, 64 hex characters, lower case (32 random bytes). It is created at setup, stored in the database and never changes; a move with the same database keeps it.
+- `min_plugin_version` (string): the oldest plugin version the server accepts, `x.y.z`
+- `features` (list of strings): features the server supports beyond the basic form of the protocol. If the field is missing, it counts as an empty list. The plugin ignores unknown entries. Known entries:
+  - `predecessor`: when pairing, the server accepts `predecessor_source` and `predecessor_answer` and can ask about the predecessor (see "Pairing", "Predecessor"). A server without this feature rejects the two fields as unknown with 400; so the plugin never sends them to it.
+  - `request_details`: the server accepts the fields `prompt_cache_requested`, `tool_input_stream_ms`, `thinking_duration_ms`, `attribution_plugin`, `attribution_agent` and `cache_miss_reason` of the request line, and lines of kind `error`. A server without this feature rejects both with 400 (unknown key, unknown kind); how the plugin delivers then is described under "Delivering from the archive".
 
-Fehler: 429 bei zu vielen Abrufen von derselben IP-Adresse, mit `Retry-After`; 503 bei alter Datenbank (siehe „Alte Datenbank“). Ohne Antwort 200 koppelt das Plugin nicht.
+Errors: 429 for too many requests from the same IP address, with `Retry-After`; 503 for an old database (see "Old database"). Without an answer 200 the plugin does not pair.
 
-## Mindestversion
+## Minimum version
 
-Die Mindestversion steht fest im Code des Servers. Versionen werden nach den drei Zahlen `x.y.z` am Anfang verglichen, Zahl für Zahl; ein Zusatz ab `-` oder `+` zählt nicht. Eine `plugin_version`, die nicht mit `x.y.z` beginnt, gilt als zu alt.
+The minimum version is fixed in the server's code. Versions are compared by the three numbers `x.y.z` at the start, number by number; a suffix from `-` or `+` on does not count. A `plugin_version` that does not start with `x.y.z` counts as too old.
 
-**Fehler 426** bei Koppeln und Liefern, wenn die gemeldete `plugin_version` älter ist:
+**Error 426** on pairing and delivery, when the reported `plugin_version` is older:
 
 `{"error":"plugin_outdated","min_plugin_version":"x.y.z"}`
 
-Das Plugin zeigt dann „Bitte tokenlore auf mindestens x.y.z aktualisieren“ mit dem Befehl dazu; die Daten bleiben im Archiv und gehen nach dem Aktualisieren raus.
+The plugin then shows "Please update tokenlore to at least x.y.z" with the command for it; the data stays in the archive and goes out after the update.
 
-## Alte Datenbank
+## Old database
 
-Stammt die Datenbank des Servers von einer Version vor dem Archiv, antwortet jeder Aufruf unter `/api/` (auch Server-Kennung, Koppeln und Liefern) mit 503:
+If the server's database comes from a version before the archive, every call under `/api/` (including server ID, pairing and delivery) answers with 503:
 
-`{"error":"<Meldung für Menschen>","reason":"old_database"}`
+`{"error":"<message for humans>","code":"old_database","reason":"old_database"}`
 
-Erkannt wird der Fall allein an `reason`; den Wortlaut von `error` wertet das Plugin nicht aus. Es zeigt `error` bereinigt (ohne Steuerzeichen, gekürzt) bei `connect`, `sync`, in `status` unter „Letzter Fehler“ und beim Sitzungsstart, solange der letzte Abgleich daran scheiterte, und versucht es nicht sofort erneut; fehlt `error`, zeigt es einen festen Text. Ein 503 ohne `reason` `old_database` heißt: Server ausgelastet, später erneut versuchen (mit `Retry-After`).
+The case is recognised only by `reason`; the plugin does not evaluate the wording of `error` and ignores `code`. It shows `error` cleaned up (without control characters, shortened) on `connect`, `sync`, in `status` under "Last error" and at session start, as long as the last sync failed because of it, and does not retry right away; if `error` is missing, it shows a fixed text. A 503 without `reason` `old_database` means: server busy, try again later (with `Retry-After`).
 
-## Koppeln
+## Pairing
 
-Vor dem Koppeln holt das Plugin `GET /api/plugin/info` und bildet daraus `device_source`. Dann `POST /api/plugin/pair` mit einem JSON-Objekt; das Plugin tauscht damit einen einmaligen Kopplungscode gegen einen Geräteschlüssel. Prüfregeln stehen unter „Grenzen“.
+Before pairing, the plugin fetches `GET /api/plugin/info` and derives `device_source` from it. Then `POST /api/plugin/pair` with a JSON object; with it, the plugin exchanges a one-time pairing code for a device key. The validation rules are under "Limits".
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `code` | string | Kopplungscode aus der Webseite, 6 Ziffern |
-| `device_name` | string | Gerätename |
-| `device_name_explicit` | bool, optional | `true`, wenn der Name ausdrücklich gewählt wurde (`connect --name`); fehlt das Feld, gilt `false` |
+| `code` | string | pairing code from the website, 6 digits |
+| `device_name` | string | device name |
+| `device_name_explicit` | bool, optional | `true` if the name was chosen explicitly (`connect --name`); if the field is missing, it counts as `false` |
 | `os` | string | `windows`, `linux`, `darwin` |
 | `arch` | string | `amd64`, `arm64` |
-| `plugin_version` | string | Version des Plugins; älter als die Mindestversion ⇒ 426 |
-| `device_source` | string | Kennung des Geräts für diesen Server (siehe unten) |
-| `sign_public_key` | string | öffentlicher Ed25519-Schlüssel, mit dem dieses Gerät seine Zeilen signiert, Base64 |
-| `sign_public_key_proof` | string | Besitznachweis für `sign_public_key`: Ed25519-Signatur über `server_id` und Kopplungscode, Base64 (siehe unten) |
-| `sign_public_keys_previous` | string[], optional | öffentliche Teile früherer, ersetzter Signaturschlüssel dieses Geräts, je Base64; fehlt das Feld, gilt eine leere Liste |
-| `predecessor_source` | string, optional | Kennung des Rechners, von dem dieser Konfigurationsordner stammt, für diesen Server (siehe „Vorgänger“); nur wenn `features` das Merkmal `predecessor` nennt |
-| `predecessor_answer` | string, optional | Antwort auf die Frage nach dem Vorgänger: `same`, `new` oder `later` (siehe „Vorgänger“); nur wenn `features` das Merkmal `predecessor` nennt |
+| `plugin_version` | string | version of the plugin; older than the minimum version ⇒ 426 |
+| `device_source` | string | ID of the device for this server (see below) |
+| `sign_public_key` | string | public Ed25519 key with which this device signs its lines, Base64 |
+| `sign_public_key_proof` | string | proof of possession for `sign_public_key`: Ed25519 signature over `server_id` and pairing code, Base64 (see below) |
+| `sign_public_keys_previous` | string[], optional | public parts of earlier, replaced signing keys of this device, each Base64; if the field is missing, it counts as an empty list |
+| `predecessor_source` | string, optional | ID, for this server, of the computer this configuration folder comes from (see "Predecessor"); only if `features` lists the feature `predecessor` |
+| `predecessor_answer` | string, optional | answer to the predecessor question: `same`, `new` or `later` (see "Predecessor"); only if `features` lists the feature `predecessor` |
 
-**Berechnung von `device_source`:** HMAC-SHA256, Schlüssel ist die Kennung aus der Kennungsdatei `tokenlore-id` im Claude-Konfigurationsordner als Text (32 Hex-Zeichen, klein), Nachricht die `server_id` aus `GET /api/plugin/info` als Text (64 Hex-Zeichen, klein); gesendet wird das Ergebnis als 64 Hex-Zeichen, klein. Ohne die Kennung ist es nicht zurückzurechnen, und jeder Server bekommt ein anderes. Zieht der Server mit seiner Datenbank auf eine andere Adresse um, bleibt `device_source` gleich. Der Server speichert `device_source` nicht roh, sondern je Benutzer als Hex-HMAC-SHA256 mit einem eigenen Salz des Benutzers als Schlüssel, das den Server nie verlässt; derselbe Rechner ist so unter zwei Konten desselben Servers in der Datenbank nicht verknüpfbar.
+**Computing `device_source`:** HMAC-SHA256; the key is the ID from the identity file `tokenlore-id` in the Claude configuration folder as text (32 hex characters, lower case), the message is the `server_id` from `GET /api/plugin/info` as text (64 hex characters, lower case); the result is sent as 64 hex characters, lower case. Without the ID it cannot be worked back, and every server gets a different value. If the server moves to another address with its database, `device_source` stays the same. The server does not store `device_source` raw, but per user as a hex HMAC-SHA256 keyed with a salt of that user's own that never leaves the server; so the same computer cannot be linked in the database across two accounts on the same server.
 
-**Signaturschlüssel:** Das Plugin erzeugt das Schlüsselpaar beim ersten Koppeln und behält es bei jedem weiteren Koppeln, auch nach `disconnect`. Den öffentlichen Teil legt es schon beim Erzeugen ab, weil er sich aus einem verlorenen privaten Schlüssel nicht ableiten lässt.
+**Signing key:** The plugin creates the key pair at the first pairing and keeps it at every later pairing, also after `disconnect`. It stores the public part right when it creates the key, because it cannot be derived from a lost private key.
 
-Nur wenn der private Schlüssel fehlt, entsteht beim Koppeln ein neuer. Den öffentlichen Teil des ersetzten merkt sich das Plugin und schickt ihn ab dann in `sign_public_keys_previous` mit, damit auch ein neuer Server alte Zeilen prüfen kann.
+Only if the private key is missing is a new one created when pairing. The plugin remembers the public part of the replaced key and from then on sends it in `sign_public_keys_previous`, so that a new server can also check old lines.
 
-Der Server speichert `sign_public_key` am neuen Geräteschlüssel und jeden Eintrag von `sign_public_keys_previous` am Gerät; Schlüssel, die dieses Gerät schon hat, speichert er nicht doppelt.
+The server stores `sign_public_key` on the new device key and each entry of `sign_public_keys_previous` on the device; keys this device already has are not stored twice.
 
-- `sign_public_key` kommt mit Besitznachweis und geht immer an das koppelnde Gerät. Hat ein anderes Gerät, gleich welchen Benutzers, den Schlüssel (als früheren oder mit Nachweis), nimmt der Server ihn dort weg: Der neueste gültige Nachweis gewinnt. Zeilen mit diesem Schlüssel nimmt er danach nur vom koppelnden Gerät an; das andere holt ihn mit erneutem Koppeln zurück. <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
-- Einträge in `sign_public_keys_previous` kommen ohne Nachweis. Gehört einer schon einem anderen Gerät, gleich welchen Benutzers, übernimmt der Server ihn nicht, koppelt trotzdem und nennt ihn in `sign_keys_refused`; Zeilen mit diesem Schlüssel nimmt er von diesem Gerät nicht an.
+- `sign_public_key` comes with proof of possession and always goes to the pairing device. If another device, of any user, has the key (as an earlier key or with proof), the server takes it away from there: the newest valid proof wins. From then on it accepts lines with this key only from the pairing device; the other device gets it back by pairing again. <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
+- Entries in `sign_public_keys_previous` come without proof. If one already belongs to another device, of any user, the server does not take it, pairs anyway and lists it in `sign_keys_refused`; it does not accept lines with this key from this device.
 
-**Obergrenze je Gerät:** Der Server hält je Gerät höchstens 32 verschiedene Signaturschlüssel (alle je gemeldeten zusammen), auch nach dem Zusammenlegen; er prüft jede gelieferte Zeile gegen alle Schlüssel des Geräts.
+**Limit per device:** The server keeps at most 32 distinct signing keys per device (all ever reported together), also after merging; it checks every delivered line against all keys of the device.
 
-- Die Grenze weist keinen Schlüssel ab. Der zuletzt gemeldete `sign_public_key` (am neuesten aktiven Geräteschlüssel) bleibt immer; alle übrigen zählen als frühere, nach dem Zusammenlegen auch die an anderen aktiven Geräteschlüsseln. <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
-- Sind es nach dem Koppeln oder Zusammenlegen mehr als 32, fallen die ältesten weg, gemessen am Koppeln, bei dem der Server sie gespeichert hat (einen `sign_public_key` an jedem Geräteschlüssel, an dem er stand, also zuletzt beim letzten dieser Koppeln).
-- Beim selben Koppeln gilt ein `sign_public_key` als neuer als die Einträge von `sign_public_keys_previous`, und unter diesen der zuletzt gesendete als der neueste (das Plugin sendet die ältesten zuerst).
-- Neue Zeilen mit einem weggefallenen Schlüssel nimmt der Server von diesem Gerät nicht an; gespeicherte Zeilen bleiben.
+- The limit rejects no key. The most recently reported `sign_public_key` (on the newest active device key) always stays; all others count as earlier keys, after merging also those on other active device keys. <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
+- If there are more than 32 after pairing or merging, the oldest drop out, measured by the pairing at which the server stored them (a `sign_public_key` on each device key it was on, so last at the latest of these pairings).
+- Within the same pairing, a `sign_public_key` counts as newer than the entries of `sign_public_keys_previous`, and among those the last one sent as the newest (the plugin sends the oldest first).
+- The server does not accept new lines with a dropped key from this device; stored lines stay.
 
-**Besitznachweis:** `sign_public_key_proof` zeigt, dass das Gerät den privaten Teil von `sign_public_key` hat; wer einen fremden öffentlichen Schlüssel nur kennt, kann ihn so nicht als seinen melden und das echte Gerät aussperren. Es ist die Ed25519-Signatur (64 Byte, Base64 mit `=`) über die Bytes `tokenlore-pair-v2` + ein Zeilenumbruch (Byte `0x0A`) + die `server_id` aus `GET /api/plugin/info` (64 Hex-Zeichen, klein) + ein Zeilenumbruch + den Kopplungscode `code`, wie gesendet, mit dem privaten Teil von `sign_public_key`.
+**Proof of possession:** `sign_public_key_proof` shows that the device has the private part of `sign_public_key`; someone who only knows another device's public key therefore cannot report it as their own and lock out the real device. It is the Ed25519 signature (64 bytes, Base64 with `=`) over the bytes `tokenlore-pair-v2` + a line feed (byte `0x0A`) + the `server_id` from `GET /api/plugin/info` (64 hex characters, lower case) + a line feed + the pairing code `code`, as sent, made with the private part of `sign_public_key`.
 
-Der Nachweis gilt nur für diesen einen Server und nur einmal: Wer ihn auf einem Server mitliest, kann ihn auf keinem anderen verwenden.
+The proof is valid only for this one server and only once: whoever reads it on one server cannot use it on any other.
 
-Der Server merkt sich jeden angenommenen Nachweis (Signaturschlüssel und Code) und weist eine Wiederholung mit 400 und `path` `sign_public_key_proof` ab, auch wenn er denselben Code später neu vergibt; der Code bleibt dabei gültig. Der Code allein reicht dafür nicht, weil es nur 10^6 Codes gibt und ein eingelöster wieder frei wird. Derselbe Schlüssel koppelt mit neuem Code und neuem Nachweis wie gewohnt. Gegen das Koppeln mit einem falschen Server schützt er nicht: Meldet ein Server die `server_id` eines anderen, signiert das Plugin den Nachweis für diesen anderen, und der falsche Server kann ihn dort mit einem eigenen Code verwenden. Das echte Gerät holt den Schlüssel dann mit erneutem Koppeln zurück, weil der neueste gültige Nachweis gewinnt.
+The server remembers every accepted proof (signing key and code) and rejects a repeat with 400 and `path` `sign_public_key_proof`, even if it hands out the same code again later; the code stays valid in that case. The code alone is not enough for this, because there are only 10^6 codes and a redeemed one becomes free again. The same key pairs with a new code and a new proof as usual. It does not protect against pairing with a wrong server: if a server reports another server's `server_id`, the plugin signs the proof for that other server, and the wrong server can use it there with a code of its own. The real device then gets the key back by pairing again, because the newest valid proof wins.
 
-Der Server prüft ihn direkt nach dem Format von `sign_public_key` und vor dem Einlösen des Codes; fehlt er oder passt er nicht, antwortet er 400 mit `path` `sign_public_key_proof`, und der Code bleibt gültig.
+The server checks it right after the format of `sign_public_key` and before redeeming the code; if it is missing or does not match, it answers 400 with `path` `sign_public_key_proof`, and the code stays valid.
 
-PHP: `sodium_crypto_sign_verify_detached($nachweis, "tokenlore-pair-v2\n" . $server_id . "\n" . $code, $schluessel)`. Beispiel mit dem Testschlüssel der Beispielzeile, der `server_id` `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` und dem Code `123456`: `POAMORdew63MOoD3kpQ0xtbrIjADFFCt53mdL1X+2vwbfJ9Lj8f0zFXlqy7NHy9PKXVUO4cXuzgOpMU/VHZyDA==`.
+PHP: `sodium_crypto_sign_verify_detached($proof, "tokenlore-pair-v2\n" . $server_id . "\n" . $code, $key)`. Example with the test key of the example line, the `server_id` `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` and the code `123456`: `POAMORdew63MOoD3kpQ0xtbrIjADFFCt53mdL1X+2vwbfJ9Lj8f0zFXlqy7NHy9PKXVUO4cXuzgOpMU/VHZyDA==`.
 
-Ein Rechner bleibt beim selben Benutzer ein Gerät: Kennt der Server `device_source` schon bei einem Gerät dieses Benutzers, koppelt er dieses Gerät neu (neuer Geräteschlüssel, alle alten Geräteschlüssel gesperrt, eine Sperre des Geräts aufgehoben, Betriebssystem und Architektur übernommen, Daten und bekannte Signaturschlüssel unverändert; den Namen ersetzt `device_name` nur bei `device_name_explicit: true`, sonst bleibt der bisherige, etwa auf der Webseite vergebene Name); sonst legt er ein neues Gerät an oder fragt nach dem Vorgänger (siehe „Vorgänger“). Ein Kopplungscode für ein bestehendes Gerät koppelt genau dieses Gerät neu und übernimmt eine noch unbekannte Kennung.
+A computer stays one device with the same user: if the server already knows `device_source` on a device of this user, it pairs that device again (new device key, all old device keys revoked, a revocation of the device lifted, operating system and architecture taken over, data and known signing keys unchanged; `device_name` replaces the name only with `device_name_explicit: true`, otherwise the existing name stays, for example one set on the website); otherwise it creates a new device or asks about the predecessor (see "Predecessor"). A pairing code for an existing device pairs exactly that device again and adopts an ID it does not know yet.
 
-**Vorgänger:** Ein Konfigurationsordner, der von einem anderen Rechner stammt (kopiert oder aus einer Sicherung zurückgeholt), bekommt beim Koppeln eine neue Kennung; die alte steht als `predecessor` in der Kennungsdatei `tokenlore-id`. Der Server weiß damit nicht, ob der Rechner das alte Gerät ist (Rechner neu aufgesetzt) oder ein zweiter (Ordner auf einen weiteren Rechner kopiert). Er fragt deshalb einmal nach, und der Nutzer entscheidet; der Server entscheidet nie selbst.
+**Predecessor:** A configuration folder that comes from another computer (copied, or restored from a backup) gets a new ID when pairing; the old one is stored as `predecessor` in the identity file `tokenlore-id`. The server cannot tell from this whether the computer is the old device (computer set up again) or a second one (folder copied to another computer). So it asks once, and the user decides; the server never decides on its own.
 
-- **`predecessor_source`:** dieselbe Rechnung wie `device_source`, mit der Kennung aus `predecessor` als Schlüssel: HMAC-SHA256 über die `server_id` als Text, gesendet als 64 Hex-Zeichen, klein. Das Plugin sendet das Feld nur, wenn `predecessor` nicht leer ist und `features` in `GET /api/plugin/info` das Merkmal `predecessor` nennt; sonst fehlt es, und der Server koppelt wie ohne Vorgänger. Der Server speichert `predecessor_source` nicht; er vergleicht es nur mit den gespeicherten Kennungen der Geräte des Benutzers.
-- **Wann der Server fragt:** wenn alles zutrifft:
-  1. Der Kopplungscode gilt nicht für ein bestimmtes Gerät.
-  2. `device_source` ist bei keinem Gerät dieses Benutzers bekannt.
-  3. `predecessor_source` ist bei einem Gerät A desselben Benutzers bekannt. Wurde das Gerät mit dieser Kennung in ein anderes gelegt, ist A dieses andere Gerät, denn beim Zusammenlegen wandern die Kennungen mit. Ist das Gerät gelöscht, ist die Kennung unbekannt, und der Server fragt nicht. Ein gesperrtes Gerät A zählt wie jedes andere.
-  4. Für das Paar aus diesem Rechner und A gibt es keinen Eintrag (offen oder abgelehnt).
-  5. `predecessor_answer` fehlt.
+- **`predecessor_source`:** the same calculation as `device_source`, with the ID from `predecessor` as key: HMAC-SHA256 over the `server_id` as text, sent as 64 hex characters, lower case. The plugin sends the field only if `predecessor` is not empty and `features` in `GET /api/plugin/info` lists the feature `predecessor`; otherwise it is missing, and the server pairs as without a predecessor. The server does not store `predecessor_source`; it only compares it with the stored IDs of the user's devices.
+- **When the server asks:** when all of these are true:
+  1. The pairing code is not for a specific device.
+  2. `device_source` is not known on any device of this user.
+  3. `predecessor_source` is known on a device A of the same user. If the device with this ID was merged into another one, A is that other device, because the IDs move along when merging. If the device was deleted, the ID is unknown and the server does not ask. A revoked device A counts like any other.
+  4. There is no entry (open or declined) for the pair of this computer and A.
+  5. `predecessor_answer` is missing.
 
-  Gehört `predecessor_source` einem Gerät eines anderen Benutzers, fragt der Server nicht und nennt das andere Gerät nie. Weil nach `new` und `later` das neue Gerät `device_source` kennt, fragt der Server für denselben Ordner nur einmal.
-- **Die Frage:** Antwort 409 (Feldnamen siehe unten). Der Server prüft vorher alles andere wie sonst (400, 401, 426, wiederholter Besitznachweis); die Frage kommt erst, wenn das Koppeln ohne sie gelingen würde. Er ändert nichts: Der Code bleibt gültig, und der Besitznachweis gilt nicht als verbraucht, damit das Plugin mit demselben Code und demselben Nachweis und dazu `predecessor_answer` erneut koppeln kann. Der Code läuft dabei nicht länger als sonst.
-- **Antwort `same`** (dieser Rechner ist A): Der Server koppelt A neu, so wie mit einem Kopplungscode für A: neuer Geräteschlüssel für A, alle älteren Geräteschlüssel von A gesperrt mit Grund `repaired`, eine Sperre von A aufgehoben, Betriebssystem und Architektur übernommen, Name wie beim Neukoppeln (nur mit `device_name_explicit: true` ersetzt), Daten bleiben. `device_source` kommt als weitere Kennung zu A, die alte bleibt. Signaturschlüssel wie bei jedem Koppeln. Antwort 200 mit der Nummer von A und `repaired: true`. Ein laufender anderer Rechner mit dem alten Schlüssel liefert danach nicht mehr (Meldung „Dieses Gerät wurde anderswo neu gekoppelt …“), bis er neu gekoppelt wird.
-- **Antwort `new`** (anderer Rechner): Der Server legt ein neues Gerät B an wie sonst und merkt das Paar B, A als abgelehnt. Danach fragt er für dieses Paar nie wieder, weder beim Koppeln noch auf der Webseite, und schlägt die beiden auch nicht zum Zusammenlegen vor, selbst bei gleichen Tagen. Antwort 200 wie beim Anlegen eines Geräts, `repaired: false`.
-- **Antwort `later`** (später entscheiden): Der Server legt B an wie bei `new` und merkt das Paar als offen. Die Webseite des Servers zeigt dann in der Geräteliste die Frage; „Ja“ dort legt B in A zusammen und sperrt die Geräteschlüssel, die A vorher hatte, mit Grund `repaired`, „Nein“ merkt das Paar als abgelehnt. Antwort 200 wie bei `new`.
-- **Antwort ohne Frage:** Sendet das Plugin `predecessor_answer`, obwohl keine Frage ansteht (kein oder unbekanntes `predecessor_source`, Paar schon mit Eintrag, `device_source` schon bekannt, Code für ein bestimmtes Gerät), übergeht der Server die Antwort und koppelt wie ohne sie. Ein ungültiger Wert ist trotzdem ein Fehler 400.
+  If `predecessor_source` belongs to a device of another user, the server does not ask and never names the other device. Because after `new` and `later` the new device knows `device_source`, the server asks only once for the same folder.
+- **The question:** answer 409 (field names see below). Before that, the server checks everything else as usual (400, 401, 426, repeated proof of possession); the question comes only if pairing would succeed without it. It changes nothing: the code stays valid, and the proof of possession does not count as used, so the plugin can pair again with the same code and the same proof plus `predecessor_answer`. The code does not last longer than usual because of this.
+- **Answer `same`** (this computer is A): the server pairs A again, just as with a pairing code for A: new device key for A, all older device keys of A revoked with reason `repaired`, a revocation of A lifted, operating system and architecture taken over, name as when pairing again (replaced only with `device_name_explicit: true`), data stays. `device_source` is added to A as another ID; the old one stays. Signing keys as with every pairing. Answer 200 with the number of A and `repaired: true`. Another running computer with the old key stops delivering afterwards (message "This device was paired again elsewhere …") until it is paired again.
+- **Answer `new`** (another computer): the server creates a new device B as usual and records the pair B, A as declined. After that it never asks again for this pair, neither when pairing nor on the website, and does not suggest merging the two either, even with identical days. Answer 200 as when a device is created, `repaired: false`.
+- **Answer `later`** (decide later): the server creates B as with `new` and records the pair as open. The server's website then shows the question in the device list; "Yes" there merges B into A and revokes the device keys A had before with reason `repaired`, "No" records the pair as declined. Answer 200 as with `new`.
+- **Answer without a question:** if the plugin sends `predecessor_answer` although no question is pending (no or unknown `predecessor_source`, the pair already has an entry, `device_source` already known, code for a specific device), the server ignores the answer and pairs as without it. An invalid value is still an error 400.
 
-Antwort 409 bei einer Frage, JSON:
+Answer 409 for a question, JSON:
 
 ```json
 {"error":"predecessor_question","predecessor":{"device_id":7,"name":"Laptop","last_seen_at":"2026-11-12T08:15:00Z","os":"linux","arch":"amd64","recent":true,"sign_key_match":false},"recommended":"new"}
 ```
 
-- `error` (string): immer `predecessor_question`; daran erkennt das Plugin die Frage
-- `predecessor` (Objekt): Angaben zu Gerät A
-  - `device_id` (int): Nummer von A
-  - `name` (string): Gerätename von A
-  - `last_seen_at` (string oder `null`): Zeitpunkt der letzten Lieferung von A, UTC, wie `ts` (Millisekunden nur, wenn nicht 0); `null`, wenn A nie geliefert hat
-  - `os` (string), `arch` (string): Betriebssystem und Architektur von A, Werte wie beim Koppeln
-  - `recent` (bool): `true`, wenn die letzte Lieferung von A weniger als 24 Stunden zurückliegt (Uhr des Servers); dann ist A wahrscheinlich in Gebrauch
-  - `sign_key_match` (bool): `true`, wenn `sign_public_key` oder ein Eintrag von `sign_public_keys_previous` ein Signaturschlüssel von A ist
-- `recommended` (string): `new`, wenn `recent` gilt, sonst `same`. Ein anderes Betriebssystem oder eine andere Architektur ändert die Empfehlung nicht, weil eine Neuinstallation beides wechseln kann.
+- `error` (string): always `predecessor_question`; this is how the plugin recognises the question
+- `predecessor` (object): details about device A
+  - `device_id` (int): number of A
+  - `name` (string): device name of A
+  - `last_seen_at` (string or `null`): time of A's last delivery, UTC, like `ts` (milliseconds only if not 0); `null` if A never delivered
+  - `os` (string), `arch` (string): operating system and architecture of A, values as when pairing
+  - `recent` (bool): `true` if A's last delivery was less than 24 hours ago (server clock); then A is probably in use
+  - `sign_key_match` (bool): `true` if `sign_public_key` or an entry of `sign_public_keys_previous` is a signing key of A
+- `recommended` (string): `new` if `recent` is true, otherwise `same`. A different operating system or architecture does not change the recommendation, because a reinstall can change both.
 
-Der Server liefert nur Angaben und Empfehlung. Fragetext, Warnung und die Folgen jeder Antwort formuliert das Plugin; es fragt den Nutzer und koppelt danach mit demselben Code und `predecessor_answer` erneut. Ohne Antwort koppelt es nicht.
+The server provides only details and recommendation. The question text, warning and the consequences of each answer are worded by the plugin; it asks the user and then pairs again with the same code and `predecessor_answer`. Without an answer it does not pair.
 
-Antwort 200, JSON:
+Answer 200, JSON:
 
-- `device_id` (int): Nummer des Geräts
-- `device_key` (string): Geräteschlüssel für das Liefern
-- `ca_fingerprint` (string): Fingerabdruck der Stamm-CA, leer ohne hinterlegtes Zertifikat
-- `repaired` (bool): `true`, wenn ein bestehendes Gerät neu gekoppelt wurde, sonst `false`
-- `sign_keys_refused` (Liste von string): gemeldete Signaturschlüssel (Base64, wie gesendet), die nicht übernommen wurden, weil sie einem anderen Gerät gehören (siehe „Signaturschlüssel“); leer, wenn keine. Das Plugin zeigt dann eine Warnung (ist es der aktuelle Schlüssel) oder einen Hinweis (ist es ein früherer). Frühere Schlüssel daraus merkt es sich in `state.json` als `sign_keys_refused`, bis zum nächsten Koppeln, und sendet Archivzeilen mit ihnen nicht (siehe „Liefern aus dem Archiv“). <!-- doku-ok: Fachbegriff aktueller/früherer Signaturschlüssel -->
+- `device_id` (int): number of the device
+- `device_key` (string): device key for delivering
+- `ca_fingerprint` (string): fingerprint of the root CA, empty when no certificate is stored
+- `repaired` (bool): `true` if an existing device was paired again, otherwise `false`
+- `sign_keys_refused` (list of strings): reported signing keys (Base64, as sent) that were not taken because they belong to another device (see "Signing key"); empty if none. The plugin then shows a warning (if it is the current key) or a note (if it is an earlier one). It remembers earlier keys from this list in `state.json` as `sign_keys_refused`, until the next pairing, and does not send archive lines signed with them (see "Delivering from the archive"). <!-- doku-ok: Fachbegriff aktueller/früherer Signaturschlüssel -->
 
-Das Plugin speichert `server_id` mit der Verbindung.
+The plugin stores `server_id` with the connection.
 
-Fehler:
+Errors:
 
-- 400: Feld fehlt, hat den falschen Typ (`device_name_explicit` kein Boolean, `sign_public_keys_previous` keine Liste von Texten, sonst kein Text) oder verletzt eine Prüfregel; ein fehlender oder falscher Besitznachweis mit `path` `sign_public_key_proof`, der Code bleibt dann gültig; ein ungültiges `predecessor_source` oder `predecessor_answer` mit dem Feld als `path`
-- 401: Kopplungscode unbekannt, abgelaufen oder schon eingelöst
-- 409 `{"error":"source_taken"}`: Der Code gilt für ein bestehendes Gerät, `device_source` gehört aber einem anderen Gerät desselben Benutzers; nichts wird geändert
-- 409 `{"error":"predecessor_question",…}`: Frage nach dem Vorgänger (siehe „Vorgänger“); nichts wird geändert, der Code bleibt gültig
-- 426 `{"error":"plugin_outdated","min_plugin_version":"x.y.z"}`: `plugin_version` ist älter als die Mindestversion; der Code bleibt gültig
-- 503 mit `reason` `old_database`: Datenbank des Servers zu alt (siehe „Alte Datenbank“)
+- 400: a field is missing, has the wrong type (`device_name_explicit` not a boolean, `sign_public_keys_previous` not a list of strings, otherwise not a string) or breaks a validation rule; a missing or wrong proof of possession with `path` `sign_public_key_proof`, and the code then stays valid; an invalid `predecessor_source` or `predecessor_answer` with the field as `path`
+- 401: pairing code unknown, expired or already redeemed
+- 409 `{"error":"source_taken"}`: the code is for an existing device, but `device_source` belongs to another device of the same user; nothing is changed
+- 409 `{"error":"predecessor_question",…}`: question about the predecessor (see "Predecessor"); nothing is changed, the code stays valid
+- 426 `{"error":"plugin_outdated","min_plugin_version":"x.y.z"}`: `plugin_version` is older than the minimum version; the code stays valid
+- 503 with `reason` `old_database`: the server's database is too old (see "Old database")
 
-## Liefern
+## Delivery
 
-**Wann:** Das Plugin liefert bei jedem Sitzungsstart, nach `connect`, mit `sync` und am Sitzungsende (Hook `SessionEnd`), dort nur, wenn der letzte Abgleich mindestens 5 Minuten zurückliegt. Gleicht der Hook am Sitzungsende selbst ab, kommt die letzte Anfrage der beendeten Sitzung sofort mit. Sonst kommen die übrigen Anfragen der Sitzung mit dem nächsten Abgleich und ihre letzte Anfrage mit dem ersten Abgleich, der mindestens 5 Minuten nach der letzten Zeile ihrer Sitzungsdatei läuft; einen verschobenen Abgleich gibt es nicht. Keine Anfrage geht dabei verloren, und keine zählt doppelt, auch nicht, wenn die Sitzung später fortgesetzt wird.
+**When:** The plugin delivers at every session start, after `connect`, with `sync`, and at session end (hook `SessionEnd`), there only if the last sync attempt was at least 5 minutes ago. If the session-end hook syncs itself, the last request of the ended session comes along right away. Otherwise the other requests of the session come with the next sync, and its last request with the first sync that runs at least 5 minutes after the last line of its session file; there is no deferred sync. No request is lost, and none counts twice, not even if the session is continued later.
 
-`POST /api/plugin/ingest` mit einem Batch und dem Geräteschlüssel als `Authorization: Bearer <Schlüssel>`. Ist der Schlüssel nicht gültig, antwortet der Server mit 401 und nennt den Grund:
+`POST /api/plugin/ingest` with a batch and the device key as `Authorization: Bearer <key>`. If the key is not valid, the server answers with 401 and gives the reason:
 
 `{"error":"unauthorized","reason":"repaired"|"revoked"|"unknown"}`
 
-- `repaired`: Der Schlüssel ist gesperrt, weil das Gerät anderswo neu gekoppelt wurde.
-- `revoked`: Gerät oder Schlüssel wurde in der Geräte-Ansicht gesperrt, oder der Benutzer ist auf dem Server gesperrt.
-- `unknown`: Der Schlüssel ist dem Server unbekannt.
+- `repaired`: the key is revoked because the device was paired again elsewhere.
+- `revoked`: the device or the key was revoked in the device view, or the user is blocked on the server.
+- `unknown`: the server does not know the key.
 
-Weitere Fehler (siehe Prüfregeln des Servers): 426 `plugin_outdated`; 503 mit `reason` `old_database` (siehe „Alte Datenbank“); 400 `{"error":"<feste Meldung>","path":"<Pfad>"}`, etwa mit Pfad `requests[3].s` bei einer ungültigen Signatur. Eine Meldung oder ein Pfad enthält nie Werte aus dem Paket.
+Other errors (see Server validation rules): 426 `plugin_outdated`; 503 with `reason` `old_database` (see "Old database"); 400 `{"error":"<fixed message>","path":"<path>"}`, for example with path `requests[3].s` for an invalid signature. A message or path never contains values from the batch.
 
-Passt eine Signatur zu keinem Signaturschlüssel des Geräts, steht zusätzlich `"reason":"sign_key_unknown"` im 400. Meist hat dann ein anderes Gerät den Schlüssel beim Koppeln übernommen, weil der neueste Besitznachweis gewinnt (siehe Koppeln). Das Plugin wertet dann den Pfad aus (`requests[i].s` oder `legacy_days[i].s` im abgelehnten Paket) und prüft, mit welchem eigenen Schlüssel diese Zeile signiert ist:
+Error answers that the website can also receive (for example 413, 415 and 429 from the checks every route shares, or the 503 for an old database) carry an additional field `code`: a fixed snake_case name the website translates. The plugin ignores `code` and shows `error`, which is always English.
 
-- Mit einem früheren Schlüssel: Das Plugin nimmt ihn in `sign_keys_refused` auf, sondert seine Zeilen aus (siehe „Liefern aus dem Archiv“) und liefert den Rest im selben Abgleich erneut. Das Paket war ganz abgewiesen, also zählt nichts doppelt. Neukoppeln allein hilft nicht, solange das andere Gerät den Schlüssel hält. Legt der Benutzer beide Geräte zusammen, gehört der Schlüssel dem verbleibenden Gerät; das nächste Koppeln leert `sign_keys_refused` und löscht `geliefert.json`, dann gehen die Zeilen mit. <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
-- Mit dem aktuellen Schlüssel, oder die Zeile ist nicht zuzuordnen: Das Plugin zeigt statt der Meldung des Servers einen eigenen Text mit den Schritten zum Neukoppeln, bei `sync`, in `status` und beim Sitzungsstart, und liefert bis zum Neukoppeln nichts. Erneutes Koppeln holt den Schlüssel zurück. <!-- doku-ok: Fachbegriff aktueller Signaturschlüssel -->
+If a signature matches no signing key of the device, the 400 also carries `"reason":"sign_key_unknown"`. Usually another device has taken over the key when pairing, because the newest proof of possession wins (see Pairing). The plugin then evaluates the path (`requests[i].s` or `legacy_days[i].s` in the rejected batch) and checks which of its own keys this line is signed with:
 
-Antwort 200, JSON, alle Felder immer vorhanden:
+- With an earlier key: the plugin adds it to `sign_keys_refused`, sets its lines aside (see "Delivering from the archive") and delivers the rest again in the same sync. The batch was rejected as a whole, so nothing counts twice. Pairing again alone does not help as long as the other device holds the key. If the user merges both devices, the key belongs to the remaining device; the next pairing empties `sign_keys_refused` and deletes `geliefert.json`, and then the lines go out. <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
+- With the current key, or the line cannot be matched: instead of the server's message, the plugin shows its own text with the steps to pair again, on `sync`, in `status` and at session start, and delivers nothing until it is paired again. Pairing again gets the key back. <!-- doku-ok: Fachbegriff aktueller Signaturschlüssel -->
 
-- `requests`, `legacy_days`, `sessions`, `accounts` (int): Anzahl der Einträge im Paket, wie geliefert (auch Übergangenes und Doppeltes)
-- `known_requests` (int): Anfragen dieses Pakets, die dieser Benutzer schon geliefert hatte und die der Server deshalb unverändert ließ
-- `flagged_sessions` (Liste von string): Sitzungen des Pakets, die wegen auffällig vieler Anfragen markiert sind, gleich durch welche Lieferung, ohne Sitzungen eines anderen Benutzers, sortiert; die Lieferung gilt trotzdem
-- `elsewhere_requests` (int): Anzahl verschiedener Anfragen (je `message_id`/`request_id` einmal) dieses Pakets, die schon einem anderen Benutzer gehören oder in seiner Sitzung liegen und deshalb nicht gezählt wurden; 0, wenn keine
-- `legacy_rejected_days` (Liste von string `YYYY-MM-DD`): abgewiesene Vorgeschichte-Tage dieses Pakets, sortiert
+Answer 200, JSON, all fields always present:
 
-Die Antwort nennt nie Benutzer, Gerät oder Zahlen des anderen. Dass etwas übergangen oder abgewiesen wird, verrät nur, dass genau diese Anfrage oder genau diese Werte schon anderswo auf dem Server liegen. Wird eine Lieferung auf mehrere Pakete verteilt, gelten die Zahlen je Paket. Die Webseite zeigt die übergangenen Anfragen und abgewiesenen Tage beim liefernden Gerät als Hinweis an; jede Anfrage und jeder Tag zählt dort je Gerät einmal, auch wenn das Plugin sie erneut schickt.
+- `requests`, `legacy_days`, `sessions`, `accounts` (int): number of entries in the batch, as delivered (including skipped and duplicate ones)
+- `known_requests` (int): requests in this batch that this user had already delivered and that the server therefore left unchanged
+- `flagged_sessions` (list of strings): sessions of the batch that are flagged for an unusually high number of requests, no matter through which delivery, without sessions of another user, sorted; the delivery still counts
+- `elsewhere_requests` (int): number of distinct requests (each `message_id`/`request_id` once) in this batch that already belong to another user or lie in that user's session and were therefore not counted; 0 if none
+- `legacy_rejected_days` (list of strings `YYYY-MM-DD`): rejected history days of this batch, sorted
 
-## Archiv des Plugins
+The answer never names the other user, their device or their numbers. That something is skipped or rejected reveals only that exactly this request or exactly these values already exist elsewhere on the server. If a delivery is split across several batches, the numbers apply per batch. The website shows the skipped requests and rejected days as a note on the delivering device; each request and each day counts there once per device, even if the plugin sends them again.
 
-Das Archiv ist die einzige Quelle jeder Lieferung. Es liegt im Datenordner des Plugins unter `archiv/rechner-<kennung>/`, wobei `<kennung>` die Kennung aus `tokenlore-id` ist; das Plugin liefert nur aus dem Ordner seiner eigenen Kennung. Ordner 0700, Dateien 0600.
+## Plugin archive
 
-| Datei | Inhalt |
+The archive is the only source of every delivery. It is in the plugin's data folder under `archiv/rechner-<id>/`, where `<id>` is the ID from `tokenlore-id`; the plugin delivers only from the folder of its own ID. Folders 0700, files 0600.
+
+| File | Contents |
 |---|---|
-| `JJJJ-MM.jsonl` | je Zeile eine Hülle mit einer Anfrage oder einem API-Fehler; Monat nach UTC von `ts`; wird nur ergänzt |
-| `JJJJ-MM.jsonl.gz` | ein abgeschlossener Monat, mit gzip gepackt, danach unveränderlich |
-| `JJJJ-MM.jsonl.gz.sig` | Signatur der gepackten Datei: Base64 der Ed25519-Signatur über `tokenlore-archiv-monat-v1` + `0x0A` + die Bytes der `.gz`-Datei, eine Zeile |
-| `JJJJ-MM.nachtrag.jsonl` | Hüllen von Anfragen und API-Fehlern, die erst nach dem Packen ihres Monats fertig wurden; wird nie gepackt |
-| `vorgeschichte.jsonl` | je Zeile eine Hülle mit einem Vorgeschichte-Tag; einmal übernommen |
-| `konten.jsonl` | je Konto eine Zeile `{"account_id":"…","email":"…"}` mit voller Adresse; `email` fehlt, solange die Adresse unbekannt ist (sie steht nur für Konten auf dem Gerät: das der Desktop-App aus `CLAUDE_CODE_USER_EMAIL` und das aus `.claude.json`); nicht signiert, verlässt das Gerät nur nach der E-Mail-Stufe |
-| `sitzungen.jsonl` | je Zeile `{"session_id":"…","account_id":"…","at":"…"}`: das Konto der Sitzung beim Sitzungsstart (Desktop-App, sonst `.claude.json`); höchstens ein Eintrag je Sitzung (eine fortgesetzte Sitzung schreibt keinen neuen); nur angehängt, nicht signiert, verlässt das Gerät nie; Einträge älter als 90 Tage fallen weg, höchstens 10 000 bleiben (die neuesten), aufgeräumt beim Schreiben und im Abgleich, also auch ohne Kopplung |
-| `geliefert.json` | Merker „geliefert“, nicht signiert: `zeilen` je Archivdatei (Name ohne `.gz`, etwa `2026-10.jsonl`) die Zahl der erledigten Zeilen vom Anfang an, gezählt im ungepackten Inhalt; `abgewiesene_tage` (vom Server abgewiesene Vorgeschichte-Tage), `beschaedigt` (Zahl ausgesonderter Zeilen), `fremder_schluessel` (Zahl der Zeilen mit einem früheren Signaturschlüssel, den der Server einem anderen Gerät zuordnet), `konten_summe` (SHA-256 der zuletzt gelieferten Kontenliste) | <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
+| `YYYY-MM.jsonl` | one envelope per line with a request or an API error; month by UTC of `ts`; only appended to |
+| `YYYY-MM.jsonl.gz` | a finished month, packed with gzip, unchangeable afterwards |
+| `YYYY-MM.jsonl.gz.sig` | signature of the packed file: Base64 of the Ed25519 signature over `tokenlore-archiv-monat-v1` + `0x0A` + the bytes of the `.gz` file, one line |
+| `YYYY-MM.nachtrag.jsonl` | envelopes of requests and API errors that were only finished after their month was packed; never packed |
+| `vorgeschichte.jsonl` | one envelope per line with a history day; taken in once |
+| `konten.jsonl` | one line per account `{"account_id":"…","email":"…"}` with the full address; `email` is missing as long as the address is unknown (it is known only for accounts on the device: the desktop app's from `CLAUDE_CODE_USER_EMAIL` and the one from `.claude.json`); not signed, leaves the device only according to the email level |
+| `sitzungen.jsonl` | one line per entry `{"session_id":"…","account_id":"…","at":"…"}`: the session's account at session start (desktop app, otherwise `.claude.json`); at most one entry per session (a continued session writes no new one); append-only, not signed, never leaves the device; entries older than 90 days are dropped, at most 10,000 stay (the newest), pruned when writing and during sync, so also without pairing |
+| `geliefert.json` | marker "delivered", not signed: `zeilen` per archive file (name without `.gz`, for example `2026-10.jsonl`) the number of lines done from the start, counted in the unpacked content; `abgewiesene_tage` (history days rejected by the server), `beschaedigt` (number of lines set aside), `fremder_schluessel` (number of lines with an earlier signing key that the server assigns to another device), `konten_summe` (SHA-256 of the account list delivered last) | <!-- doku-ok: Fachbegriff früherer Signaturschlüssel -->
 
-Eine Zeile im Archiv wird nie geändert. Ein abgebrochener Schreibvorgang hinterlässt höchstens eine halbe letzte Zeile; das Plugin schneidet sie beim nächsten Lauf ab und schreibt die Zeile neu.
+A line in the archive is never changed. An interrupted write leaves at most a half last line; the plugin cuts it off at the next run and writes the line again.
 
-**Liefern aus dem Archiv:** Geliefert wird in dieser Reihenfolge: `vorgeschichte.jsonl`, dann je Monat aufsteigend die Monatsdatei (oder die `.gz`) und der Nachtrag; aus jeder Datei die Zeilen ab der Zahl in `geliefert.json`.
-Vor dem Senden prüft das Plugin jede Hülle selbst wie der Server: Signatur gegen den aktuellen oder einen früheren öffentlichen Signaturschlüssel, Inhaltszeile mit genau den erlaubten Schlüsseln in ihren Grenzen. Eine Zeile, die das nicht besteht, geht nicht mit, gilt als erledigt und zählt in `beschaedigt`; `status` nennt die Zahl. <!-- doku-ok: Fachbegriff aktueller/früherer Signaturschlüssel -->
-Ebenso geht eine Zeile nicht mit, deren Signatur nur zu einem früheren Schlüssel aus `sign_keys_refused` in `state.json` passt: Sie gilt als erledigt und zählt in `fremder_schluessel`, bleibt aber unverändert im Archiv; `sync`, `status` und `connect` nennen die Zahl mit dem Hinweis, dass diese älteren Zeilen nicht an den Server gehen, und dem Ausweg (Geräte zusammenlegen, danach neu koppeln). <!-- doku-ok: Fachbegriff aktueller/früherer Signaturschlüssel -->
-Nennt der Server das Merkmal `request_details` nicht, liefert das Plugin der Reihe nach nur bis vor die erste Zeile, die es braucht (eine Fehlerzeile oder eine Anfrage mit einem der Felder aus „Server-Kennung“), und hält dort an; `geliefert.json` rückt nur bis dahin vor. `sync`, `status` und der Sitzungsstart nennen den Grund mit dem Ausweg, den Server zu aktualisieren; nach dem Aktualisieren geht der Rest mit dem nächsten Abgleich. Ins Archiv schreibt das Plugin diese Felder und Fehlerzeilen unabhängig vom Server, und keine Archivzeile wird dafür geändert.
-Nach jedem angenommenen Paket rückt `geliefert.json` bis vor die erste ungelieferte Zeile jeder Datei vor; scheitert ein Paket, geht der Rest beim nächsten Abgleich. Neu koppeln löscht nur `geliefert.json`: Dann geht das ganze Archiv noch einmal, jede Zeile einmal, und der Server zählt schon Gespeichertes nicht doppelt (`known_requests`). Ist `geliefert.json` unlesbar, gilt dasselbe.
-Die Kontenliste geht im ersten Paket jeder Lieferung mit; ändert sie sich (neues Konto, andere E-Mail-Stufe), auch ohne neue Zeilen.
+**Delivering from the archive:** Delivery happens in this order: `vorgeschichte.jsonl`, then per month in ascending order the month file (or the `.gz`) and the late file (`nachtrag`); from each file the lines from the number in `geliefert.json` on.
+Before sending, the plugin checks every envelope itself, the way the server does: signature against the current or an earlier public signing key, content line with exactly the allowed keys within their limits. A line that fails is not sent, counts as done and is counted in `beschaedigt`; `status` shows the number. <!-- doku-ok: Fachbegriff aktueller/früherer Signaturschlüssel -->
+Likewise, a line whose signature only matches an earlier key from `sign_keys_refused` in `state.json` is not sent: it counts as done and is counted in `fremder_schluessel`, but stays unchanged in the archive; `sync`, `status` and `connect` show the number with the note that these older lines are not sent to the server, and the way out (merge the devices, then pair again). <!-- doku-ok: Fachbegriff aktueller/früherer Signaturschlüssel -->
+If the server does not list the feature `request_details`, the plugin delivers in order only up to the first line that needs it (an error line or a request with one of the fields from "Server ID") and stops there; `geliefert.json` moves forward only up to that point. `sync`, `status` and session start give the reason with the way out, updating the server; after the update the rest goes with the next sync. The plugin writes these fields and error lines into the archive regardless of the server, and no archive line is changed for this.
+After each accepted batch, `geliefert.json` moves forward to the first undelivered line of each file; if a batch fails, the rest goes in the next sync. Pairing again deletes only `geliefert.json`: then the whole archive goes once more, each line once, and the server does not count what it already stored twice (`known_requests`). The same happens if `geliefert.json` cannot be read.
+The account list goes with the first batch of every delivery; if it changes (new account, different email level), it is sent even without new lines.

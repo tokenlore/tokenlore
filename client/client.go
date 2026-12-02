@@ -53,17 +53,17 @@ type Client struct {
 // Proxy-Variablen werden ignoriert (Proxy = nil), Weiterleitungen nicht verfolgt.
 func New(base *url.URL, caPEM []byte, timeout time.Duration) (*Client, error) {
 	if base == nil {
-		return nil, errors.New("Server-Adresse fehlt")
+		return nil, errors.New("Server address is missing")
 	}
 	// Ohne Gesamtgrenze könnte ein stummer Server den Abgleich beliebig lange festhalten.
 	if timeout <= 0 {
-		return nil, errors.New("Zeitgrenze muss größer als 0 sein")
+		return nil, errors.New("Time limit must be greater than 0")
 	}
 	var pool *x509.CertPool // nil: System-Zertifikate
 	if caPEM != nil {
 		ca, err := firstCACert(caPEM)
 		if err != nil {
-			return nil, fmt.Errorf("gespeicherte CA unbrauchbar: %w", err)
+			return nil, fmt.Errorf("saved CA is unusable: %w", err)
 		}
 		pool = x509.NewCertPool()
 		pool.AddCert(ca)
@@ -106,17 +106,17 @@ type SignKeys struct {
 
 func (k SignKeys) validate() error {
 	if !protocol.ValidSignPublicKey(k.Public) {
-		return errors.New("Signaturschlüssel ungültig")
+		return errors.New("Invalid signing key")
 	}
 	if len(k.Priv) != ed25519.PrivateKeySize || protocol.EncodeSignPublicKey(k.Priv.Public().(ed25519.PublicKey)) != k.Public {
-		return errors.New("privater Signaturschlüssel fehlt oder passt nicht zum öffentlichen")
+		return errors.New("private signing key is missing or doesn't match the public one")
 	}
 	if len(k.Previous) > protocol.MaxSignKeysPrevious {
-		return fmt.Errorf("mehr als %d frühere Signaturschlüssel", protocol.MaxSignKeysPrevious)
+		return fmt.Errorf("more than %d earlier signing keys", protocol.MaxSignKeysPrevious)
 	}
 	for _, p := range k.Previous {
 		if !protocol.ValidSignPublicKey(p) {
-			return errors.New("früherer Signaturschlüssel ungültig")
+			return errors.New("invalid earlier signing key")
 		}
 	}
 	return nil
@@ -131,13 +131,13 @@ type PairPredecessor struct {
 
 func (p PairPredecessor) validate() error {
 	if p.Source != "" && !protocol.ServerIDPattern.MatchString(p.Source) {
-		return errors.New("Kennung des Vorgängers ungültig")
+		return errors.New("Invalid predecessor ID")
 	}
 	switch p.Answer {
 	case "", AnswerSame, AnswerNew, AnswerLater:
 		return nil
 	}
-	return errors.New("Antwort auf die Frage nach dem Vorgänger ungültig")
+	return errors.New("Invalid answer to the predecessor question")
 }
 
 // Pair tauscht den einmaligen Kopplungscode gegen Geräteschlüssel und CA-Fingerabdruck.
@@ -149,7 +149,7 @@ func (p PairPredecessor) validate() error {
 // predecessor_answer; fragt der Server nach dem Vorgänger, ist der Fehler ein *PredecessorQuestionError.
 func (c *Client) Pair(ctx context.Context, code, name, goos, goarch, deviceSource, serverID string, nameExplicit bool, sign SignKeys, pred PairPredecessor) (PairResult, error) {
 	if !protocol.ServerIDPattern.MatchString(serverID) {
-		return PairResult{}, errors.New("server_id fehlt oder ist ungültig")
+		return PairResult{}, errors.New("server_id is missing or invalid")
 	}
 	if err := sign.validate(); err != nil {
 		return PairResult{}, err
@@ -185,7 +185,7 @@ func (c *Client) Pair(ctx context.Context, code, name, goos, goarch, deviceSourc
 	if status == http.StatusConflict {
 		if q, isQuestion := predecessorQuestion(body, tooBig); isQuestion {
 			if q == nil {
-				return PairResult{}, errors.New("Frage des Servers nach dem Vorgänger nicht lesbar")
+				return PairResult{}, errors.New("Could not read the server's predecessor question")
 			}
 			return PairResult{}, q
 		}
@@ -199,7 +199,7 @@ func (c *Client) Pair(ctx context.Context, code, name, goos, goarch, deviceSourc
 		return PairResult{}, err
 	}
 	if tooBig {
-		return PairResult{}, errors.New("Antwort des Servers zu groß")
+		return PairResult{}, errors.New("Server response too large")
 	}
 	var r struct {
 		DeviceID      int64    `json:"device_id"`
@@ -210,13 +210,13 @@ func (c *Client) Pair(ctx context.Context, code, name, goos, goarch, deviceSourc
 	}
 	// Die Fehlermeldungen nennen nie Inhalte der Antwort: Sie enthält den Schlüssel.
 	if json.Unmarshal(body, &r) != nil {
-		return PairResult{}, errors.New("Antwort auf die Kopplung nicht lesbar")
+		return PairResult{}, errors.New("Could not read the pairing response")
 	}
 	if r.DeviceID <= 0 {
-		return PairResult{}, errors.New("Antwort auf die Kopplung: Geräte-ID ungültig")
+		return PairResult{}, errors.New("Pairing response: invalid device ID")
 	}
 	if !protocol.DeviceKeyPattern.MatchString(r.DeviceKey) {
-		return PairResult{}, errors.New("Antwort auf die Kopplung: Geräteschlüssel ungültig")
+		return PairResult{}, errors.New("Pairing response: invalid device key")
 	}
 	// Leer ist gültig: Ein Server ohne eigene CA (öffentliches Zertifikat) hat keinen Fingerabdruck.
 	// Ob das reicht, entscheidet der Aufrufer (mit --ca muss er passen).
@@ -224,7 +224,7 @@ func (c *Client) Pair(ctx context.Context, code, name, goos, goarch, deviceSourc
 	if r.CAFingerprint != "" {
 		var err error
 		if fp, err = NormalizeFingerprint(r.CAFingerprint); err != nil {
-			return PairResult{}, fmt.Errorf("Antwort auf die Kopplung: %w", err)
+			return PairResult{}, fmt.Errorf("Pairing response: %w", err)
 		}
 	}
 	// Nur gesendete Schlüssel übernehmen: Was der Server sonst nennt, könnte beliebiger Text sein.
@@ -256,7 +256,7 @@ type IngestResult struct {
 func (c *Client) Ingest(ctx context.Context, key string, body []byte) (IngestResult, error) {
 	// Prüfen statt senden: Ein kaputter Schlüssel könnte sonst Kopfzeilen einschleusen.
 	if !protocol.DeviceKeyPattern.MatchString(key) {
-		return IngestResult{}, errors.New("Geräteschlüssel hat ein ungültiges Format")
+		return IngestResult{}, errors.New("Device key has an invalid format")
 	}
 	status, hdr, resp, tooBig, err := c.post(ctx, "/api/plugin/ingest", key, body)
 	if err != nil {
@@ -269,7 +269,7 @@ func (c *Client) Ingest(ctx context.Context, key string, body []byte) (IngestRes
 		return IngestResult{}, mapStatus(status, hdr, resp, tooBig, key)
 	}
 	if tooBig {
-		return IngestResult{}, errors.New("Antwort des Servers zu groß")
+		return IngestResult{}, errors.New("Server response too large")
 	}
 	var r struct {
 		Requests           int      `json:"requests"`
@@ -282,7 +282,7 @@ func (c *Client) Ingest(ctx context.Context, key string, body []byte) (IngestRes
 		LegacyRejectedDays []string `json:"legacy_rejected_days"`
 	}
 	if json.Unmarshal(resp, &r) != nil {
-		return IngestResult{}, errors.New("Antwort auf die Lieferung nicht lesbar")
+		return IngestResult{}, errors.New("Could not read the delivery response")
 	}
 	// Nur echte Sitzungs-IDs übernehmen. IDPattern passt auch auf einen Geräteschlüssel,
 	// daher werden Einträge mit dem Schlüssel (oder seinem Zufallsteil) zusätzlich verworfen.
@@ -317,7 +317,7 @@ func validDay(s string) bool {
 func (c *Client) post(ctx context.Context, path, key string, body []byte) (status int, hdr http.Header, resp []byte, tooBig bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base.String()+path, bytes.NewReader(body))
 	if err != nil {
-		return 0, nil, nil, false, errors.New("Anfrage ungültig")
+		return 0, nil, nil, false, errors.New("Invalid request")
 	}
 	req.Header.Set("User-Agent", userAgent())
 	req.Header.Set("Content-Type", "application/json")
@@ -381,18 +381,18 @@ func mapStatus(status int, hdr http.Header, body []byte, tooBig bool, key string
 		}
 		return &RejectedError{Status: status, Path: scrub(e.Path, key), Msg: scrub(e.Error, key), Reason: e.Reason}
 	case status >= 300 && status < 400:
-		return fmt.Errorf("Server leitet weiter (Status %d), Weiterleitungen werden nicht verfolgt", status)
+		return fmt.Errorf("Server redirects (status %d), redirects are not followed", status)
 	default:
-		return fmt.Errorf("unerwartete Antwort des Servers (Status %d)", status)
+		return fmt.Errorf("unexpected server response (status %d)", status)
 	}
 }
 
 func scrub(s, key string) string {
 	s = strip(s)
 	if key != "" {
-		s = strings.ReplaceAll(s, key, "[Schlüssel]")
+		s = strings.ReplaceAll(s, key, "[key]")
 		// Auch der zufällige Teil allein ist geheim.
-		s = strings.ReplaceAll(s, strings.TrimPrefix(key, "tl_dk_"), "[Schlüssel]")
+		s = strings.ReplaceAll(s, strings.TrimPrefix(key, "tl_dk_"), "[key]")
 	}
 	return truncate(s)
 }

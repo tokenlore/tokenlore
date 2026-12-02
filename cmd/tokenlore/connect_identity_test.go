@@ -106,7 +106,7 @@ func TestConnectRestoresIdentityFromCopy(t *testing.T) {
 	first := identityFile(t, cfg)
 	os.Remove(filepath.Join(cfg, claudecode.IdentityFile))
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "aus dem Merkzettel wiederhergestellt") {
+	if !strings.Contains(out, "restored from the state file") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 	if got := identityFile(t, cfg); got != first {
@@ -242,7 +242,7 @@ func TestConnectOtherMachineBecomesOwnDevice(t *testing.T) {
 	setMachine(t, machineB)
 	f := newFakeServer(t)
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "dieser Rechner bekommt eine eigene Kennung") || strings.Contains(out, "Rückfrage") {
+	if !strings.Contains(out, "this computer gets its own ID") || strings.Contains(out, "Rückfrage") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 	got := identityFile(t, cfg)
@@ -270,7 +270,7 @@ func TestConnectMoveOptionsUnknown(t *testing.T) {
 		cfg, data := connectEnv(t)
 		f := newFakeServer(t)
 		code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), opt)
-		if code != 2 || !strings.Contains(out, "Unbekannte Option") || !strings.Contains(out, "Aufruf: /tokenlore:connect") {
+		if code != 2 || !strings.Contains(out, "Unknown option") || !strings.Contains(out, "Usage: /tokenlore:connect") {
 			t.Fatalf("%s: Exit %d: %s", opt, code, out)
 		}
 		assertNothingStored(t, data)
@@ -316,7 +316,7 @@ func TestConnectNewIdentitySameMachine(t *testing.T) {
 	mustConnect(t, cfg, data, f)
 	writeIdentityFile(t, cfg, `{"id":"`+copyID+`","machine":"`+machineA+`","predecessor":"","last_day":""}`+"\n")
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "gehörte zu einer früheren Kennung dieses Rechners") || !strings.Contains(out, "kannst es auf dem Server sperren") ||
+	if !strings.Contains(out, "belonged to an earlier ID of this computer") || !strings.Contains(out, "can revoke it on the server") ||
 		strings.Contains(out, "von dem kopiert wurde") || strings.Contains(out, "bis du es dort sperrst") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
@@ -331,7 +331,7 @@ func TestConnectNewIdentityWithoutMachineIsCautious(t *testing.T) {
 	mustConnect(t, cfg, data, f)
 	writeIdentityFile(t, cfg, `{"id":"`+copyID+`","machine":"","predecessor":"","last_day":""}`+"\n")
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "gehörte zu einer anderen Kennung") || strings.Contains(out, "kannst es auf dem Server sperren") {
+	if !strings.Contains(out, "belonged to a different ID") || strings.Contains(out, "can revoke it on the server") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 }
@@ -353,7 +353,7 @@ func TestConnectCopyOfOtherIdentityIsCautious(t *testing.T) {
 	}
 	writeIdentityFile(t, cfg, `{"id":"`+copyID+`","machine":"`+machineA+`","predecessor":"","last_day":""}`+"\n")
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "gehörte zu einer anderen Kennung") || strings.Contains(out, "kannst es auf dem Server sperren") {
+	if !strings.Contains(out, "belonged to a different ID") || strings.Contains(out, "can revoke it on the server") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 }
@@ -386,8 +386,8 @@ func TestConnectBrokenIdentityWithoutCopy(t *testing.T) {
 		if got := identityFile(t, cfg); got.ID != derived {
 			t.Fatalf("Kennung %s, abgeleitet %s", got.ID, derived)
 		}
-		if !strings.Contains(out, "aus der Systemkennung dieses Rechners bestimmt") ||
-			strings.Contains(out, "gehörte zu einer früheren Kennung dieses Rechners") != random {
+		if !strings.Contains(out, "derived from this computer's system ID") ||
+			strings.Contains(out, "belonged to an earlier ID of this computer") != random {
 			t.Fatalf("zufällig=%v, Ausgabe:\n%s", random, out)
 		}
 	}
@@ -402,7 +402,7 @@ func TestConnectRepairedSameDeviceOtherIdentity(t *testing.T) {
 	writeIdentityFile(t, cfg, `{"id":"`+copyID+`","machine":"`+machineA+`","predecessor":"","last_day":""}`+"\n")
 	f.repaired = true
 	out := mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "Bestehendes Gerät neu gekoppelt") || strings.Contains(out, "bisherige Verbindung") {
+	if !strings.Contains(out, "Existing device paired again") || strings.Contains(out, "previous connection") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 }
@@ -417,10 +417,10 @@ func TestConnectRepairedSameDevice(t *testing.T) {
 	}
 	f.repaired = true
 	out = mustConnect(t, cfg, data, f)
-	if !strings.Contains(out, "Bestehendes Gerät neu gekoppelt") {
+	if !strings.Contains(out, "Existing device paired again") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
-	if strings.Contains(out, "Das alte Gerät bleibt") {
+	if strings.Contains(out, "The old device stays") {
 		t.Fatalf("Hinweis auf altes Gerät, obwohl dasselbe neu gekoppelt wurde:\n%s", out)
 	}
 }

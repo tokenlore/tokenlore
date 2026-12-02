@@ -303,7 +303,7 @@ func TestScanDropsInvalidWithWarning(t *testing.T) {
 	if len(b) != 0 {
 		t.Fatalf("ungültige Anfrage geliefert: %+v", b)
 	}
-	if len(warns) != 1 || !strings.Contains(warns[0], "ungültig") {
+	if len(warns) != 1 || !strings.Contains(warns[0], "invalid") {
 		t.Fatalf("Warnungen %v", warns)
 	}
 }

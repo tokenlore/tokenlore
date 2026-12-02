@@ -1,9 +1,9 @@
 ---
-description: Trennt dieses Gerät vom tokenlore-Server
+description: Disconnects this device from the tokenlore server
 argument-hint: ""
 allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/bin/tokenlore" disconnect:*)
 disable-model-invocation: true
 ---
 !`sh "${CLAUDE_PLUGIN_ROOT}/bin/tokenlore" disconnect --args '$ARGUMENTS'`
 
-Gib die Ausgabe oben unverändert wieder und füge nichts hinzu.
+Repeat the output above exactly as it is and add nothing.

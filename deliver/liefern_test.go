@@ -245,7 +245,7 @@ func TestTamperedLineSkipped(t *testing.T) {
 	if dl := delivered(t, data); dl.Damaged != 1 || dl.Lines["2026-10.jsonl"] != 3 {
 		t.Fatalf("Merker %+v", dl)
 	}
-	if !strings.Contains(strings.Join(loadStatus(t, data).Warnings, "\n"), "1 beschädigte Zeile") {
+	if !strings.Contains(strings.Join(loadStatus(t, data).Warnings, "\n"), "1 damaged line") {
 		t.Fatalf("Warnungen %v", loadStatus(t, data).Warnings)
 	}
 	rep, err = Run(context.Background(), deps(cfg, data, s, &sleeper{}))
@@ -415,7 +415,7 @@ func TestRejectedDaysAndKnownRequests(t *testing.T) {
 	}
 	stat := loadStatus(t, data)
 	notices := strings.Join(Notices(stat), "\n")
-	if !strings.Contains(notices, "2 Anfragen waren schon auf dem Server") || !strings.Contains(notices, "1 Tag aus der Zeit vor dem Koppeln") {
+	if !strings.Contains(notices, "2 requests were already on the server") || !strings.Contains(notices, "1 day from before pairing") {
 		t.Fatalf("Hinweise %q", notices)
 	}
 	archive.ResetDelivered(archDir(data))
@@ -476,7 +476,7 @@ func TestBrokenMarkerResendsAll(t *testing.T) {
 	if got := runWith(t, cfg, data, fixedNow, s); onceIn(t, got) != 2 {
 		t.Fatalf("%d Zeilen", len(got))
 	}
-	if !strings.Contains(strings.Join(loadStatus(t, data).Warnings, "\n"), "unlesbar") {
+	if !strings.Contains(strings.Join(loadStatus(t, data).Warnings, "\n"), "unreadable") {
 		t.Fatal("keine Warnung")
 	}
 	markerMatchesArchive(t, data)

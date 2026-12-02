@@ -37,7 +37,7 @@ func (i ServerInfo) Has(f string) bool { return slices.Contains(i.Features, f) }
 func (c *Client) Info(ctx context.Context) (ServerInfo, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base.String()+"/api/plugin/info", nil)
 	if err != nil {
-		return ServerInfo{}, errors.New("Anfrage ungültig")
+		return ServerInfo{}, errors.New("Invalid request")
 	}
 	req.Header.Set("User-Agent", userAgent())
 	r, err := c.hc.Do(req)
@@ -53,7 +53,7 @@ func (c *Client) Info(ctx context.Context) (ServerInfo, error) {
 		return ServerInfo{}, mapStatus(r.StatusCode, r.Header, body, tooBig, "")
 	}
 	if tooBig {
-		return ServerInfo{}, errors.New("Antwort des Servers zu groß")
+		return ServerInfo{}, errors.New("Server response too large")
 	}
 	var v struct {
 		ServerID string          `json:"server_id"`
@@ -61,10 +61,10 @@ func (c *Client) Info(ctx context.Context) (ServerInfo, error) {
 		Features json.RawMessage `json:"features"`
 	}
 	if json.Unmarshal(body, &v) != nil {
-		return ServerInfo{}, errors.New("Server-Kennung nicht lesbar")
+		return ServerInfo{}, errors.New("Could not read the server ID")
 	}
 	if !protocol.ServerIDPattern.MatchString(v.ServerID) {
-		return ServerInfo{}, errors.New("Server-Kennung ungültig")
+		return ServerInfo{}, errors.New("Invalid server ID")
 	}
 	info := ServerInfo{ServerID: v.ServerID}
 	if protocol.MinVersionPattern.MatchString(v.Min) {

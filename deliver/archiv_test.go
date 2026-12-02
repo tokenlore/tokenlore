@@ -370,7 +370,7 @@ func TestArchiveErrorStopsSync(t *testing.T) {
 	if err == nil || len(s.bodies) != 0 {
 		t.Fatalf("Fehler %v, %d Pakete", err, len(s.bodies))
 	}
-	if !strings.HasPrefix(loadStatus(t, data).LastError, "Archiv nicht geschrieben") {
+	if !strings.HasPrefix(loadStatus(t, data).LastError, "Could not write the archive") {
 		t.Fatalf("Status: %q", loadStatus(t, data).LastError)
 	}
 }

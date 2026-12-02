@@ -37,7 +37,7 @@ type signKeyResult struct {
 func ensureSignKey(dataDir string) (signKeyResult, error) {
 	st, err := state.Load(dataDir)
 	if err != nil {
-		return signKeyResult{}, fmt.Errorf("Merkzettel nicht lesbar: %w", err)
+		return signKeyResult{}, fmt.Errorf("Could not read the state file: %w", err)
 	}
 	var res signKeyResult
 	priv, kind, err := secret.LoadSignKey(dataDir, st.SignKeyStore)
@@ -45,14 +45,14 @@ func ensureSignKey(dataDir string) (signKeyResult, error) {
 	case err == nil:
 	case errors.Is(err, secret.ErrSignKeyNotFound), errors.Is(err, secret.ErrSignKeyBad):
 		if _, priv, err = ed25519.GenerateKey(rand.Reader); err != nil {
-			return signKeyResult{}, fmt.Errorf("Signaturschlüssel erzeugen: %w", err)
+			return signKeyResult{}, fmt.Errorf("Could not create the signing key: %w", err)
 		}
 		if kind, err = saveSignKey(dataDir, priv); err != nil {
 			return signKeyResult{}, err
 		}
 		res.Created = true
 	default:
-		return signKeyResult{}, fmt.Errorf("Signaturschlüssel nicht lesbar: %w", err)
+		return signKeyResult{}, fmt.Errorf("Could not read the signing key: %w", err)
 	}
 	pub := protocol.EncodeSignPublicKey(priv.Public().(ed25519.PublicKey))
 	res.Replaced = st.SignPublicKey != "" && st.SignPublicKey != pub
@@ -60,7 +60,7 @@ func ensureSignKey(dataDir string) (signKeyResult, error) {
 		st.SetSignPublicKey(pub, protocol.MaxSignKeysPrevious)
 		st.SignKeyStore = kind
 		if err := st.Save(dataDir); err != nil {
-			return signKeyResult{}, fmt.Errorf("Signaturschlüssel nicht gemerkt: %w", err)
+			return signKeyResult{}, fmt.Errorf("Could not save the signing key in the state file: %w", err)
 		}
 	}
 	res.Keys = client.SignKeys{Public: st.SignPublicKey, Previous: st.SignPublicKeysPrevious, Priv: priv}
@@ -77,7 +77,7 @@ func loadSignKey(dataDir string, st *state.State) (ed25519.PrivateKey, error) {
 	case errors.Is(err, secret.ErrSignKeyNotFound), errors.Is(err, secret.ErrSignKeyBad):
 		return nil, errSignKeyMissing
 	case err != nil:
-		return nil, fmt.Errorf("Signaturschlüssel nicht lesbar: %w", err)
+		return nil, fmt.Errorf("Could not read the signing key: %w", err)
 	}
 	if st.SignPublicKey != protocol.EncodeSignPublicKey(priv.Public().(ed25519.PublicKey)) {
 		return nil, errSignKeyMissing

@@ -198,11 +198,11 @@ func TestIdentityChangedDeliversNothing(t *testing.T) {
 
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), "Achtung: "+deliver.MsgOtherDevice) || !strings.Contains(out.String(), f.srv.URL+"/settings/add-device") ||
-		strings.Count(out.String(), "So koppelst du neu") != 1 {
+	if !strings.Contains(out.String(), "Important: "+deliver.MsgOtherDevice) || !strings.Contains(out.String(), f.srv.URL+"/settings/add-device") ||
+		strings.Count(out.String(), "To pair again") != 1 {
 		t.Fatalf("status ohne Meldung:\n%s", out.String())
 	}
-	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, deliver.MsgOtherDevice) || !strings.Contains(msg, "So koppelst du neu") {
+	if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, deliver.MsgOtherDevice) || !strings.Contains(msg, "To pair again") {
 		t.Fatalf("Sessionstart ohne Meldung: %q", msg)
 	}
 
@@ -222,7 +222,7 @@ func TestIdentityChangedDeliversNothing(t *testing.T) {
 	// Neu koppeln mit der neuen Kennung: Meldung weg, Altbestand und die neue Anfrage gehen. Die bisherige Verbindung
 	// gehörte zur alten Kennung: kein Aufruf, ihr Gerät zu sperren.
 	f2 := newFakeServer(t)
-	if o := mustConnect(t, cfg, data, f2); !strings.Contains(o, "gehörte zu einer anderen Kennung") || strings.Contains(o, "bis du es dort sperrst") {
+	if o := mustConnect(t, cfg, data, f2); !strings.Contains(o, "belonged to a different ID") || strings.Contains(o, "until you revoke it there") {
 		t.Fatalf("Ausgabe:\n%s", o)
 	}
 	if !hasLegacy(f2.ingested()) || requestCount(f2.ingested()) == 0 {
@@ -233,7 +233,7 @@ func TestIdentityChangedDeliversNothing(t *testing.T) {
 	}
 	out.Reset()
 	runStatus(nil, &out, data, cfg)
-	if strings.Contains(out.String(), "Achtung:") {
+	if strings.Contains(out.String(), "Important:") {
 		t.Fatalf("status meldet nach Neukoppeln noch:\n%s", out.String())
 	}
 }
@@ -261,15 +261,15 @@ func TestOtherMachineDeliversNothing(t *testing.T) {
 	// Nach dem gesperrten Abgleich steht die Meldung als letzter Fehler, nicht noch einmal als Achtung; die Schritte einmal.
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if s := out.String(); !strings.Contains(s, "Letzter Fehler: "+deliver.MsgOtherDevice) || strings.Contains(s, "Achtung:") ||
-		strings.Count(s, "So koppelst du neu") != 1 {
+	if s := out.String(); !strings.Contains(s, "Last error: "+deliver.MsgOtherDevice) || strings.Contains(s, "Important:") ||
+		strings.Count(s, "To pair again") != 1 {
 		t.Fatalf("status:\n%s", s)
 	}
 
 	// Die kopierte Verbindung gehört dem ursprünglichen Rechner: connect fordert nicht auf, dessen Gerät zu sperren.
 	o := mustConnect(t, cfg, data, f)
-	if !strings.Contains(o, "dieser Rechner bekommt eine eigene Kennung") || !strings.Contains(o, "gehörte zu einer anderen Kennung") ||
-		strings.Contains(o, "bis du es dort sperrst") {
+	if !strings.Contains(o, "this computer gets its own ID") || !strings.Contains(o, "belonged to a different ID") ||
+		strings.Contains(o, "until you revoke it there") {
 		t.Fatalf("Ausgabe:\n%s", o)
 	}
 	id := identityFile(t, cfg)
@@ -301,7 +301,7 @@ func TestNoMachineDeliversAndWarns(t *testing.T) {
 	}
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), "Warnung: "+deliver.MsgNoMachine) || strings.Contains(out.String(), "Achtung:") {
+	if !strings.Contains(out.String(), "Warning: "+deliver.MsgNoMachine) || strings.Contains(out.String(), "Important:") {
 		t.Fatalf("status:\n%s", out.String())
 	}
 }
@@ -324,7 +324,7 @@ func TestUnauthorizedReasonMessages(t *testing.T) {
 			}
 			var out bytes.Buffer
 			runStatus(nil, &out, data, cfg)
-			if !strings.Contains(out.String(), "Letzter Fehler: "+want) {
+			if !strings.Contains(out.String(), "Last error: "+want) {
 				t.Fatalf("status:\n%s", out.String())
 			}
 			if msg := sessionStartNotice(data, cfg); !strings.Contains(msg, want) {
@@ -338,7 +338,7 @@ func TestUnauthorizedReasonMessages(t *testing.T) {
 			}
 			out.Reset()
 			runStatus(nil, &out, data, cfg)
-			if !strings.Contains(out.String(), "Schlüssel abgelehnt: "+want) {
+			if !strings.Contains(out.String(), "Key rejected: "+want) {
 				t.Fatalf("status nach anderem Fehler:\n%s", out.String())
 			}
 			f.ingestCode = 0
@@ -354,14 +354,14 @@ func TestUnauthorizedReasonMessages(t *testing.T) {
 
 func TestRepairedMessageSaysWhatToDo(t *testing.T) {
 	m := deliver.MsgRepaired
-	if !strings.Contains(m, "Dieses Gerät wurde anderswo neu gekoppelt") || !strings.Contains(m, "neu") {
+	if !strings.Contains(m, "This device was paired again elsewhere") || !strings.Contains(m, "pair it again") {
 		t.Fatalf("Meldung %q", m)
 	}
 	steps := deliver.RepairSteps("https://tokenlore.example/")
-	if !strings.Contains(steps, "1. Auf https://tokenlore.example/settings/add-device einen Code holen.") || !strings.Contains(steps, "2. Den Befehl") {
+	if !strings.Contains(steps, "1. Get a code at https://tokenlore.example/settings/add-device.") || !strings.Contains(steps, "2. Paste the command") {
 		t.Fatalf("Schritte %q", steps)
 	}
-	if s := deliver.RepairSteps(""); !strings.Contains(s, "„Gerät hinzufügen“") {
+	if s := deliver.RepairSteps(""); !strings.Contains(s, "\"Add device\"") {
 		t.Fatalf("Schritte ohne Adresse %q", s)
 	}
 	for _, s := range []string{deliver.MsgRepaired, deliver.MsgRevoked, deliver.MsgUnknownKey, deliver.MsgOtherDevice} {
@@ -424,7 +424,7 @@ func TestSessionStartHookPrintsNotice(t *testing.T) {
 	if err := json.Unmarshal(out, &got); err != nil {
 		t.Fatalf("keine JSON-Ausgabe: %q", out)
 	}
-	if !strings.Contains(got.SystemMessage, deliver.MsgOtherDevice) || !strings.Contains(got.SystemMessage, "So koppelst du neu") ||
+	if !strings.Contains(got.SystemMessage, deliver.MsgOtherDevice) || !strings.Contains(got.SystemMessage, "To pair again") ||
 		got.HookSpecificOutput.HookEventName != "SessionStart" || got.HookSpecificOutput.AdditionalContext != got.SystemMessage {
 		t.Fatalf("Ausgabe %+v", got)
 	}
@@ -464,12 +464,12 @@ func TestServerNoticesAndRejectedDaysNotResent(t *testing.T) {
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
 	s := out.String()
-	if !strings.Contains(s, "Hinweis: 1 Anfrage war schon auf dem Server") || !strings.Contains(s, "Anfragen lagen schon bei einem anderen Benutzer") ||
-		!strings.Contains(s, "Hinweis: 2 Tage aus der Zeit vor dem Koppeln") || strings.Contains(s, "So koppelst du neu") {
+	if !strings.Contains(s, "Note: 1 request was already on the server") || !strings.Contains(s, "requests were already with another user") ||
+		!strings.Contains(s, "Note: The server did not accept 2 days from before pairing") || strings.Contains(s, "To pair again") {
 		t.Fatalf("status:\n%s", s)
 	}
 	msg := sessionStartNotice(data, cfg)
-	if !strings.Contains(msg, "anderen Benutzer") || !strings.Contains(msg, "2 Tage") || strings.Contains(msg, "So koppelst du neu") {
+	if !strings.Contains(msg, "another user") || !strings.Contains(msg, "2 days") || strings.Contains(msg, "To pair again") {
 		t.Fatalf("Sessionstart: %q", msg)
 	}
 	dir := state.ArchiveDir(data, identityFile(t, cfg).ID)
@@ -484,7 +484,7 @@ func TestServerNoticesAndRejectedDaysNotResent(t *testing.T) {
 	n := len(f.ingested())
 	appendTo(t, filepath.Join(cfg, "projects", "P", "s1.jsonl"), newRequestLine(5))
 	code, o, e := syncRun(data, cfg)
-	if code != 0 || strings.Contains(o, "Hinweis:") {
+	if code != 0 || strings.Contains(o, "Note:") {
 		t.Fatalf("sync Exit %d: %s %s", code, o, e)
 	}
 	if d := legacyDates(f.ingested()[n:]); len(d) != 0 {
@@ -492,7 +492,7 @@ func TestServerNoticesAndRejectedDaysNotResent(t *testing.T) {
 	}
 	out.Reset()
 	runStatus(nil, &out, data, cfg)
-	if strings.Contains(out.String(), "Hinweis:") {
+	if strings.Contains(out.String(), "Note:") {
 		t.Fatalf("Hinweis nach Lieferung ohne Treffer:\n%s", out.String())
 	}
 

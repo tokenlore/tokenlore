@@ -100,7 +100,7 @@ func Exists(dir string) bool {
 // temporäre Dateien, eine halbe letzte Zeile, ein gepackter Monat ohne Signatur oder mit liegengebliebener Monatsdatei.
 func Open(dir string, key ed25519.PrivateKey, now func() time.Time) (*Archive, error) {
 	if len(key) != ed25519.PrivateKeySize {
-		return nil, errors.New("Signaturschlüssel fehlt")
+		return nil, errors.New("Signing key is missing")
 	}
 	if now == nil {
 		now = time.Now
@@ -116,7 +116,7 @@ func Open(dir string, key ed25519.PrivateKey, now func() time.Time) (*Archive, e
 	}
 	a := &Archive{dir: dir, key: key, now: now, index: map[string]*monthIdx{}}
 	if err := a.repair(); err != nil {
-		return nil, fmt.Errorf("aufräumen: %w", err)
+		return nil, fmt.Errorf("cleaning up: %w", err)
 	}
 	return a, nil
 }
@@ -302,7 +302,7 @@ func (a *Archive) monthIndex(m string) (*monthIdx, error) {
 			}
 		})
 		if err != nil {
-			return nil, fmt.Errorf("%s lesen: %w", n, err)
+			return nil, fmt.Errorf("reading %s: %w", n, err)
 		}
 	}
 	a.index[m] = idx
@@ -389,7 +389,7 @@ func (a *Archive) AddRequests(lines []protocol.RequestLine, errs []protocol.Erro
 			return res, err
 		}
 		if len(z) > protocol.MaxLineBytes {
-			return res, fmt.Errorf("Zeile länger als %d Byte", protocol.MaxLineBytes)
+			return res, fmt.Errorf("Line longer than %d bytes", protocol.MaxLineBytes)
 		}
 		env, err := protocol.SealLine(a.key, z)
 		if err != nil {
@@ -412,7 +412,7 @@ func (a *Archive) AddRequests(lines []protocol.RequestLine, errs []protocol.Erro
 	}
 	for _, name := range slices.Sorted(maps.Keys(pending)) {
 		if err := a.appendFile(name, pending[name]); err != nil {
-			return res, fmt.Errorf("%s schreiben: %w", name, err)
+			return res, fmt.Errorf("writing %s: %w", name, err)
 		}
 	}
 	return res, nil
@@ -543,7 +543,7 @@ func (a *Archive) requestDays() (map[string]bool, error) {
 			days[k.TS.Add(time.Duration(k.UTCOffsetMin)*time.Minute).UTC().Format("2006-01-02")] = true
 		})
 		if err != nil {
-			return nil, fmt.Errorf("%s lesen: %w", n, err)
+			return nil, fmt.Errorf("reading %s: %w", n, err)
 		}
 	}
 	return days, nil

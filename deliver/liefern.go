@@ -69,19 +69,19 @@ func PrepareDelivery(dir string, st *state.State, version string, now time.Time,
 	tzName, _ := device.LocalTZ()
 	dev := protocol.DeviceInfo{OS: runtime.GOOS, Arch: runtime.GOARCH, TZ: tzName, PluginVersion: version}
 	if err := protocol.ValidateDevice(dev); err != nil {
-		return nil, nil, fmt.Errorf("Gerätedaten ungültig: %w", err)
+		return nil, nil, fmt.Errorf("Invalid device data: %w", err)
 	}
 	var warns []string
 	done, broken, err := archive.LoadDelivered(dir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s nicht lesbar: %w", archive.DeliveredFile, err)
+		return nil, nil, fmt.Errorf("Could not read %s: %w", archive.DeliveredFile, err)
 	}
 	if broken {
-		warns = append(warns, fmt.Sprintf("%s unlesbar, das Archiv geht noch einmal ganz an den Server (er zählt nichts doppelt)", archive.DeliveredFile))
+		warns = append(warns, fmt.Sprintf("%s unreadable, the whole archive is sent to the server once more (it counts nothing twice)", archive.DeliveredFile))
 	}
 	sources, err := archive.Sources(dir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Archiv nicht lesbar: %w", err)
+		return nil, nil, fmt.Errorf("Could not read the archive: %w", err)
 	}
 	keys, foreign := signKeys(st)
 	dl := &Delivery{dir: dir, done: done, sources: sources, total: make([]int, len(sources)),
@@ -95,13 +95,13 @@ sources:
 		}
 		lines, err := archive.ReadLines(src.Path)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s nicht lesbar: %w", src.Name, err)
+			return nil, nil, fmt.Errorf("Could not read %s: %w", src.Name, err)
 		}
 		dl.total[si] = len(lines)
 		from := done.Lines[src.Name]
 		if from > len(lines) {
 			// Die Datei ist kürzer als gemerkt, also ersetzt: lieber alles noch einmal als etwas verlieren.
-			warns = append(warns, fmt.Sprintf("%s: kürzer als in %s vermerkt, wird noch einmal ganz geliefert", src.Name, archive.DeliveredFile))
+			warns = append(warns, fmt.Sprintf("%s: shorter than recorded in %s, will be sent again in full", src.Name, archive.DeliveredFile))
 			from = 0
 			delete(done.Lines, src.Name)
 		}
@@ -137,16 +137,16 @@ sources:
 		}
 	}
 	if dl.Damaged > 0 {
-		warns = append(warns, fmt.Sprintf("Archiv: %d beschädigte Zeile(n) ausgesondert (Signatur oder Inhalt passt nicht); sie gehen nicht an den Server", dl.Damaged))
+		warns = append(warns, fmt.Sprintf("Archive: %d damaged line(s) discarded (signature or content doesn't match); they are not sent to the server", dl.Damaged))
 	}
 	if dl.Foreign > 0 {
-		warns = append(warns, "Archiv: "+ForeignLead(dl.Foreign))
+		warns = append(warns, "Archive: "+ForeignLead(dl.Foreign))
 	}
 	dl.items = append(days, reqs...)
 
 	accounts, err := deliveryAccounts(dir, st.EmailMode)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s nicht lesbar: %w", archive.AccountsFile, err)
+		return nil, nil, fmt.Errorf("Could not read %s: %w", archive.AccountsFile, err)
 	}
 	if dl.accountsSum, err = accountsSum(accounts); err != nil {
 		return nil, nil, err
@@ -167,7 +167,7 @@ sources:
 	}
 	dl.Parts, err = protocol.Split(b, sessionOf)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Aufteilen fehlgeschlagen: %w", err)
+		return nil, nil, fmt.Errorf("Splitting failed: %w", err)
 	}
 	n := 0
 	for _, p := range dl.Parts {

@@ -1,36 +1,36 @@
-# Sicherheit
+# Security
 
-## Unterstützte Versionen
+## Supported versions
 
-Sicherheitskorrekturen gibt es nur für die jeweils neueste Version (der neueste Tag bzw. der Zweig `main`). Halte das
-Plugin deshalb aktuell; wie, steht im [README](README.md#aktualisieren).
+Security fixes are made only for the latest version (the newest tag or the branch `main`). So keep the plugin up to
+date; how is described in the [README](README.md#updating).
 
-## Eine Lücke melden
+## Reporting a vulnerability
 
-Bitte melde Sicherheitslücken **nicht** in einem öffentlichen Issue, sondern vertraulich über GitHub: Reiter
-„Security“ dieses Repos, „Report a vulnerability“. Nur die Betreuer des Projekts sehen die Meldung.
+Please do **not** report security issues in a public issue. Report them privately through GitHub: tab "Security" of
+this repo, "Report a vulnerability". Only the project's maintainers see the report.
 
-Hilfreich sind:
+Helpful details:
 
-- betroffene Plugin-Version (Feld `version` in `.claude-plugin/plugin.json`) und Claude-Code-Version,
-- Betriebssystem und Architektur,
-- die Schritte, mit denen sich die Lücke nachstellen lässt, und was ein Angreifer damit erreicht.
+- the affected plugin version (field `version` in `.claude-plugin/plugin.json`) and Claude Code version,
+- operating system and architecture,
+- the steps to reproduce the issue, and what an attacker can achieve with it.
 
-Du bekommst eine Rückmeldung, sobald die Meldung gesichtet ist. Ist die Lücke bestätigt, erscheint die Korrektur als
-neue Version; im [CHANGELOG](CHANGELOG.md) steht dann, was zu tun ist.
+You get a reply as soon as the report has been looked at. If the issue is confirmed, the fix is released as a new
+version; the [CHANGELOG](CHANGELOG.md) then says what to do.
 
-## Was in den Bereich fällt
+## In scope
 
-- die Programme in `bin/`, der Starter und der Hook,
-- die Befehle `/tokenlore:…`,
-- alles, wodurch Inhalte das Gerät verlassen könnten, die laut [Was wird gesendet?](README.md#was-wird-gesendet) nie
-  gesendet werden.
+- the programs in `bin/`, the launcher and the hooks,
+- the commands `/tokenlore:…`,
+- anything that could let content leave the device that, according to [What is sent?](README.md#what-is-sent), is
+  never sent.
 
-Lücken im Server meldest du im Repo [tokenlore/tokenlore-server](https://github.com/tokenlore/tokenlore-server). Fehler in
-Claude Code gehören zu Anthropic.
+Report issues in the server in the repo [tokenlore/tokenlore-server](https://github.com/tokenlore/tokenlore-server).
+Bugs in Claude Code belong to Anthropic.
 
-## Was tokenlore bewusst nicht leistet
+## What tokenlore deliberately does not do
 
-Die Grenzen, die das [README](README.md) offen nennt, sind keine Lücken, sondern beschriebene Eigenschaften. Beispiele:
-Programme desselben Benutzers können Geräte- und Signaturschlüssel lesen, und wer den Server betreibt, sieht alle gesendeten Zahlen
-und Metadaten.
+The limits that the [README](README.md) states openly are not vulnerabilities but documented behaviour. Examples:
+programs running as the same user can read the device and signing keys, and whoever runs the server sees all numbers
+and metadata that are sent.

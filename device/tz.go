@@ -9,7 +9,7 @@ import (
 	"github.com/thlib/go-timezone-local/tzlocal"
 )
 
-var errFake = errors.New("Zeitzone nicht bestimmbar") // nur für Tests
+var errFake = errors.New("time zone not determinable") // nur für Tests
 
 // LocalTZ liefert die IANA-Zeitzone des Geräts (unter Windows aus der Systemzeitzone abgeleitet).
 func LocalTZ() (name string, loc *time.Location) {

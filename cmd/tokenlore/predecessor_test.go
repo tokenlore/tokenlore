@@ -45,21 +45,21 @@ func labelsOf(p predecessorQuestionPrompt) string {
 func TestPredecessorPromptRecent(t *testing.T) {
 	p := predecessorPrompt(question(true, &twoHours, false), testCmd, "darwin", "arm64", testNow)
 	for _, want := range []string{
-		"Dieser Ordner stammt von „Laptop“ (Gerät 7)", "vor 2 Stunden", "scheint noch in Gebrauch",
-		"„Laptop“ lief auf Linux, amd64, dieser Rechner läuft auf macOS, arm64.",
-		"Ist dieser Rechner trotzdem das alte Gerät „Laptop“?",
+		"This folder comes from \"Laptop\" (device ID 7)", "2 hours ago", "seems to be still in use",
+		"\"Laptop\" ran on Linux, amd64, this computer runs on macOS, arm64.",
+		"Is this computer the old device \"Laptop\" anyway?",
 	} {
 		if !strings.Contains(p.Question, want) {
 			t.Errorf("fehlt %q in:\n%s", want, p.Question)
 		}
 	}
-	if strings.Contains(p.Question, "Signaturschlüssel") || strings.Count(p.Question, "\n") > 3 {
+	if strings.Contains(p.Question, "signing key") || strings.Count(p.Question, "\n") > 3 {
 		t.Errorf("Frage zu lang oder falscher Hinweis:\n%s", p.Question)
 	}
 	want := []promptOption{
-		{"Nein: eigenes Gerät, „Laptop“ liefert weiter (empfohlen)", "neu"},
-		{"Ja: dieser Rechner wird „Laptop“, der andere Rechner liefert dann nicht mehr", "gleich"},
-		{"Später: eigenes Gerät, auf der Webseite entscheiden", "spaeter"},
+		{"No: separate device, \"Laptop\" keeps sending data (recommended)", "neu"},
+		{"Yes: this computer becomes \"Laptop\", the other computer then stops sending data", "gleich"},
+		{"Later: separate device, decide on the website", "spaeter"},
 	}
 	for i, o := range want {
 		if i >= len(p.Options) || p.Options[i] != o {
@@ -75,9 +75,9 @@ func TestPredecessorPromptRecent(t *testing.T) {
 func TestPredecessorPromptQuiet(t *testing.T) {
 	p := predecessorPrompt(question(false, &weeks, true), testCmd, "linux", "amd64", testNow)
 	for _, want := range []string{
-		"Dieser Ordner stammt von „Laptop“ (Gerät 7), zuletzt geliefert vor 21 Tagen.",
-		"Dieser Rechner hat den Signaturschlüssel von „Laptop“.",
-		"Ist dieser Rechner das alte Gerät „Laptop“?",
+		"This folder comes from \"Laptop\" (device ID 7), last sent data 21 days ago.",
+		"This computer has the signing key of \"Laptop\".",
+		"Is this computer the old device \"Laptop\"?",
 	} {
 		if !strings.Contains(p.Question, want) {
 			t.Errorf("fehlt %q in:\n%s", want, p.Question)
@@ -92,8 +92,8 @@ func TestPredecessorPromptQuiet(t *testing.T) {
 			t.Fatalf("Optionen %+v", p.Options)
 		}
 	}
-	if p.Options[0].Label != "Ja: dieser Rechner wird „Laptop“, alle Zahlen bleiben (empfohlen)" ||
-		p.Options[1].Label != "Nein: eigenes Gerät, „Laptop“ bleibt" || strings.Count(l, "(empfohlen)") != 1 {
+	if p.Options[0].Label != "Yes: this computer becomes \"Laptop\", all numbers stay (recommended)" ||
+		p.Options[1].Label != "No: separate device, \"Laptop\" stays" || strings.Count(l, "(recommended)") != 1 {
 		t.Errorf("Labels:\n%s", l)
 	}
 	if utf8.RuneCountInString(p.Header) > 12 || p.Header == "" {
@@ -107,7 +107,7 @@ func TestPredecessorPromptQuiet(t *testing.T) {
 
 func TestPredecessorPromptNeverDelivered(t *testing.T) {
 	p := predecessorPrompt(question(false, nil, false), testCmd, "linux", "amd64", testNow)
-	if !strings.Contains(p.Question, "„Laptop“ (Gerät 7), das nie geliefert hat.") {
+	if !strings.Contains(p.Question, "\"Laptop\" (device ID 7), which has never sent data.") {
 		t.Fatalf("Frage:\n%s", p.Question)
 	}
 }
@@ -122,7 +122,7 @@ func TestPredecessorCommands(t *testing.T) {
 			t.Errorf("Befehl fehlt: %s\n%s", want, p.text())
 		}
 	}
-	if !strings.Contains(p.NotPaired, "Nicht gekoppelt") || !strings.Contains(p.text(), "Code bleibt") {
+	if !strings.Contains(p.NotPaired, "Not paired") || !strings.Contains(p.text(), "code stays valid") {
 		t.Errorf("Meldungen:\n%s\n%s", p.NotPaired, p.text())
 	}
 }
@@ -175,7 +175,7 @@ func TestConnectPredecessorQuestionThenSame(t *testing.T) {
 	f.features = []string{"predecessor"}
 	f.question = questionBody
 	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
-	if code != 3 || !strings.Contains(out, "Ist dieser Rechner das alte Gerät „Laptop“?") || !strings.Contains(out, "--vorgaenger gleich") {
+	if code != 3 || !strings.Contains(out, "Is this computer the old device \"Laptop\"?") || !strings.Contains(out, "--vorgaenger gleich") {
 		t.Fatalf("Exit %d:\n%s", code, out)
 	}
 	t.Log(out)
@@ -193,7 +193,7 @@ func TestConnectPredecessorQuestionThenSame(t *testing.T) {
 	if b["predecessor_answer"] != "same" || b["predecessor_source"] != sourceFor(t, fixedID, f) {
 		t.Fatalf("zweiter Lauf: %v", b)
 	}
-	if !strings.Contains(out, "Bestehendes Gerät neu gekoppelt") {
+	if !strings.Contains(out, "Existing device paired again") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 	// Der zweite Lauf behält die abgezweigte Kennung: dieselbe device_source wie beim ersten.
@@ -222,12 +222,12 @@ func TestConnectPredecessorQuestionJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &p); err != nil {
 		t.Fatalf("kein JSON: %v\n%s", err, out)
 	}
-	if !strings.Contains(p.Question, "Ist dieser Rechner das alte Gerät „Laptop“?") || len(p.Options) != 3 || p.Options[0].Value != "gleich" ||
-		!strings.HasSuffix(p.Options[0].Label, "(empfohlen)") || !strings.Contains(p.NotPaired, "--vorgaenger spaeter") {
+	if !strings.Contains(p.Question, "Is this computer the old device \"Laptop\"?") || len(p.Options) != 3 || p.Options[0].Value != "gleich" ||
+		!strings.HasSuffix(p.Options[0].Label, "(recommended)") || !strings.Contains(p.NotPaired, "--vorgaenger spaeter") {
 		t.Fatalf("JSON %+v", p)
 	}
 	// Die Meldung zur Kennungsdatei geht nicht verloren, sie steht vor der Frage.
-	if !strings.Contains(p.Before, "dieser Rechner bekommt eine eigene Kennung") {
+	if !strings.Contains(p.Before, "this computer gets its own ID") {
 		t.Fatalf("before %q", p.Before)
 	}
 	assertNothingStored(t, data)
@@ -238,7 +238,7 @@ func TestConnectQuestionJSONWithoutQuestion(t *testing.T) {
 	cfg, data := connectEnv(t)
 	f := newFakeServer(t)
 	out := mustConnect(t, cfg, data, f, "--frage-json")
-	if !strings.Contains(out, "Verbunden mit") || strings.HasPrefix(out, "{") {
+	if !strings.Contains(out, "Connected to") || strings.HasPrefix(out, "{") {
 		t.Fatalf("Ausgabe:\n%s", out)
 	}
 }
@@ -276,7 +276,7 @@ func TestConnectPredecessorAnswerInvalid(t *testing.T) {
 		if code != 2 || !strings.Contains(out, "vorgaenger") || f.pairCalls.Load() != 0 {
 			t.Errorf("%v: Exit %d: %s", args, code, out)
 		}
-		if !strings.Contains(out, "gleich, neu oder spaeter") {
+		if !strings.Contains(out, "gleich, neu or spaeter") {
 			t.Errorf("%v: Meldung %s", args, out)
 		}
 	}

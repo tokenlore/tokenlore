@@ -20,16 +20,16 @@ import (
 func runScan(args []string, out io.Writer, dataDir, configDir string) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(out)
-	fs.Bool("dry-run", true, "nichts senden (immer so)")
-	summary := fs.Bool("summary", false, "Zusammenfassung ausgeben")
-	asJSON := fs.Bool("json", false, "Inhaltszeilen als JSON ausgeben")
+	fs.Bool("dry-run", true, "send nothing (always on)")
+	summary := fs.Bool("summary", false, "print a summary")
+	asJSON := fs.Bool("json", false, "print the content lines as JSON")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 
 	st, err := state.Load(dataDir)
 	if err != nil {
-		fmt.Fprintf(out, "Merkzettel nicht lesbar: %v\n", err)
+		fmt.Fprintf(out, "Could not read the state file: %v\n", err)
 		return 1
 	}
 	res, err := deliver.Prepare(context.Background(), configDir, pairedIdentity(dataDir), st, time.Now)
@@ -87,8 +87,8 @@ func printSummary(out io.Writer, lines []protocol.RequestLine, warnings int) {
 		s.cacheCreate += c.CacheCreate
 		s.cacheRead += c.CacheRead
 	}
-	fmt.Fprintf(out, "Anfragen gesamt: %d\nSitzungen: %d\nWarnungen: %d\n", n, len(sessions), warnings)
-	fmt.Fprintf(out, "%-28s %8s %14s %14s %14s %16s\n", "Modell", "Anfragen", "input", "output", "cache_create", "cache_read")
+	fmt.Fprintf(out, "Requests in total: %d\nSessions: %d\nWarnings: %d\n", n, len(sessions), warnings)
+	fmt.Fprintf(out, "%-28s %8s %14s %14s %14s %16s\n", "Model", "Requests", "input", "output", "cache_create", "cache_read")
 	for _, m := range slices.Sorted(maps.Keys(sums)) {
 		s := sums[m]
 		fmt.Fprintf(out, "%-28s %8d %14d %14d %14d %16d\n", m, s.n, s.input, s.output, s.cacheCreate, s.cacheRead)

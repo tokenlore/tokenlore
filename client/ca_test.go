@@ -56,7 +56,7 @@ func TestNormalizeFingerprint(t *testing.T) {
 	}
 	for _, in := range []string{"", hex.EncodeToString(sum[:31]), strings.Repeat("zz", 32), want + ":AB", " " + want} {
 		_, err := NormalizeFingerprint(in)
-		if err == nil || err.Error() != "CA-Fingerabdruck fehlt oder ist ungültig" {
+		if err == nil || err.Error() != "CA fingerprint is missing or invalid" {
 			t.Errorf("%q: %v", in, err)
 		}
 	}
@@ -132,7 +132,7 @@ func TestFetchCARejectsHuge(t *testing.T) {
 }
 
 func TestFetchCARejectsErrorStatus(t *testing.T) {
-	srv := caServer(t, 503, []byte(`{"error":"CA nicht verfügbar"}`))
+	srv := caServer(t, 503, []byte(`{"error":"CA unavailable"}`))
 	if _, _, err := FetchCA(context.Background(), mustURL(t, srv.URL)); err == nil {
 		t.Fatal("503 angenommen")
 	}
@@ -173,7 +173,7 @@ func TestParseServerURLWithPath(t *testing.T) {
 func TestParseServerURLRejectsQuery(t *testing.T) {
 	for _, in := range []string{"https://h/sub?a=1", "https://h/sub?", "https://h?x", "https://h/sub/index.php?x=1"} {
 		_, err := ParseServerURL(in)
-		if err == nil || err.Error() != "Server-Adresse darf keine Query und kein Fragment enthalten" {
+		if err == nil || err.Error() != "Server address must not contain a query or fragment" {
 			t.Errorf("%q: %v", in, err)
 		}
 	}
@@ -202,7 +202,7 @@ func TestParseServerURLRejectsDotSegments(t *testing.T) {
 		"https://h/./sub", "https://h/sub/./x", "https://h/a/b/../../index.php", "https://h/sub/index.php/..",
 	} {
 		_, err := ParseServerURL(in)
-		if err == nil || err.Error() != "Server-Adresse: Pfad ungültig" {
+		if err == nil || err.Error() != "Server address: invalid path" {
 			t.Errorf("%q: %v", in, err)
 		}
 	}

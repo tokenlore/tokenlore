@@ -13,7 +13,7 @@ import zlib from "node:zlib";
 const archiveMode = process.argv[2] === "--archiv";
 const root = archiveMode ? process.argv[3] : process.argv[2];
 if (!root) {
-  console.error("Aufruf: node scripts/crosscheck.mjs <Konfigurationsordner> | --archiv <Archivordner>");
+  console.error("Usage: node scripts/crosscheck.mjs <config folder> | --archiv <archive folder>");
   process.exit(2);
 }
 
@@ -97,10 +97,10 @@ for (const r of reqs.values()) {
   sums.set(r.model, s);
 }
 
-console.log(`Anfragen gesamt: ${total}`);
-if (archiveMode) console.log(`Doppelt im Archiv: ${duplicates}`);
+console.log(`Requests total: ${total}`);
+if (archiveMode) console.log(`Duplicates in archive: ${duplicates}`);
 const pad = (v, n) => String(v).padStart(n);
-console.log(`${"Modell".padEnd(28)} ${pad("Anfragen", 8)} ${pad("input", 14)} ${pad("output", 14)} ${pad("cache_create", 14)} ${pad("cache_read", 16)}`);
+console.log(`${"Model".padEnd(28)} ${pad("Requests", 8)} ${pad("input", 14)} ${pad("output", 14)} ${pad("cache_create", 14)} ${pad("cache_read", 16)}`);
 for (const m of [...sums.keys()].sort()) {
   const s = sums.get(m);
   console.log(`${m.padEnd(28)} ${pad(s.n, 8)} ${pad(s.input, 14)} ${pad(s.output, 14)} ${pad(s.cc, 14)} ${pad(s.cr, 16)}`);

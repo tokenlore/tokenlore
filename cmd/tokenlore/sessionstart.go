@@ -62,7 +62,7 @@ func runSessionStart(stdin io.Reader, dataDir, configDir string, now time.Time, 
 	if err != nil || !ok {
 		st, serr := state.Load(dataDir)
 		if serr != nil || st.Identity == nil || st.Identity.ID == "" {
-			return errors.New("keine Kennung")
+			return errors.New("no ID")
 		}
 		id = *st.Identity
 	}
@@ -85,12 +85,14 @@ func sessionStartNotice(dataDir, configDir string) string {
 	outdated := ""
 	if stat, err := state.LoadStatus(dataDir); err == nil {
 		// Zu alte Version: Neukoppeln hilft nicht, nur Aktualisieren; daher ohne die Schritte zum Neukoppeln.
-		if deliver.IsOutdatedMessage(stat.LastError) {
-			outdated = client.Clean(stat.LastError)
+		// Gespeicherte deutsche Meldungen älterer Versionen gelten wie die heutigen.
+		last := deliver.CurrentMessage(stat.LastError)
+		if deliver.IsOutdatedMessage(last) {
+			outdated = client.Clean(last)
 		}
 		// Server älter als das Plugin: ebenso ohne die Schritte, erst muss der Betreiber aktualisieren.
-		if stat.LastError == deliver.MsgServerTooOld {
-			outdated = stat.LastError
+		if last == deliver.MsgServerTooOld {
+			outdated = last
 		}
 		// Alte Datenbank auf dem Server: ebenso ohne die Schritte, denn erst muss der Betreiber neu einrichten.
 		if stat.LastErrorOldDatabase && stat.LastError != "" {
@@ -99,8 +101,8 @@ func sessionStartNotice(dataDir, configDir string) string {
 		if stat.KeyRejected != "" {
 			msgs = append(msgs, client.Clean(stat.KeyRejected))
 		}
-		if stat.LastError == deliver.MsgSignKeyMissing || stat.LastError == deliver.MsgSignKeyTaken {
-			msgs = append(msgs, stat.LastError)
+		if last == deliver.MsgSignKeyMissing || last == deliver.MsgSignKeyTaken {
+			msgs = append(msgs, last)
 		}
 		notices = deliver.Notices(stat)
 	}

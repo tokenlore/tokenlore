@@ -9,7 +9,7 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-var errKeyringTimeout = errors.New("Schlüsselspeicher antwortet nicht")
+var errKeyringTimeout = errors.New("Keychain is not responding")
 
 // Für Tests austauschbar: Zeitgrenze und die eigentlichen Schlüsselspeicher-Aufrufe.
 var (
@@ -74,11 +74,11 @@ func keyringGet(user string) (string, error) {
 			return "", errAbsent
 		}
 		if r.err != nil {
-			return "", fmt.Errorf("Schlüsselspeicher lesen: %w", r.err)
+			return "", fmt.Errorf("reading keychain: %w", r.err)
 		}
 		return r.v, nil
 	case <-time.After(keyringTimeout):
-		return "", fmt.Errorf("Schlüsselspeicher lesen: %w", errKeyringTimeout)
+		return "", fmt.Errorf("reading keychain: %w", errKeyringTimeout)
 	}
 }
 
@@ -88,10 +88,10 @@ func keyringDelete(user string) error {
 	select {
 	case err := <-ch:
 		if err != nil && !errors.Is(err, keyring.ErrNotFound) {
-			return fmt.Errorf("Schlüsselspeicher löschen: %w", err)
+			return fmt.Errorf("deleting from keychain: %w", err)
 		}
 		return nil
 	case <-time.After(keyringTimeout):
-		return fmt.Errorf("Schlüsselspeicher löschen: %w", errKeyringTimeout)
+		return fmt.Errorf("deleting from keychain: %w", errKeyringTimeout)
 	}
 }

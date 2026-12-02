@@ -17,8 +17,8 @@ const (
 )
 
 var (
-	ErrSignKeyNotFound = errors.New("Signaturschlüssel nicht gefunden")
-	ErrSignKeyBad      = errors.New("Signaturschlüssel hat ein ungültiges Format")
+	ErrSignKeyNotFound = errors.New("Signing key not found")
+	ErrSignKeyBad      = errors.New("Signing key has an invalid format")
 )
 
 func signKeyringUser(dataDir string) string { return keyringUserFor(signKeyringPrefix, dataDir) }
@@ -38,7 +38,7 @@ func SaveSignKey(dataDir string, priv ed25519.PrivateKey) (kind string, err erro
 		}
 	}
 	if err := saveFile(dataDir, signFileName, enc); err != nil {
-		return "", fmt.Errorf("Signaturschlüssel speichern: %w", err)
+		return "", fmt.Errorf("saving signing key: %w", err)
 	}
 	if useKeyring {
 		_ = keyringDelete(signKeyringUser(dataDir))
@@ -68,7 +68,7 @@ func LoadSignKey(dataDir, kind string) (ed25519.PrivateKey, string, error) {
 		}
 		return priv, k, err
 	default:
-		return nil, "", fmt.Errorf("unbekannte Schlüsselablage %q", kind)
+		return nil, "", fmt.Errorf("unknown key storage %q", kind)
 	}
 }
 
@@ -77,7 +77,7 @@ func decodeSignKey(enc string, err error, kind string) (ed25519.PrivateKey, stri
 		return nil, "", ErrSignKeyNotFound
 	}
 	if err != nil {
-		return nil, "", fmt.Errorf("Signaturschlüssel lesen: %w", err)
+		return nil, "", fmt.Errorf("reading signing key: %w", err)
 	}
 	seed, derr := base64.StdEncoding.Strict().DecodeString(enc)
 	if derr != nil || len(seed) != ed25519.SeedSize {

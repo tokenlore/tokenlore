@@ -20,7 +20,7 @@ func TestStatusNotConnected(t *testing.T) {
 	if code := runStatus(nil, &out, data, cfg); code != 0 {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
-	if !strings.Contains(out.String(), "Nicht verbunden") {
+	if !strings.Contains(out.String(), "Not connected") {
 		t.Fatalf("Ausgabe:\n%s", out.String())
 	}
 }
@@ -28,14 +28,14 @@ func TestStatusNotConnected(t *testing.T) {
 func TestStatusShowsConnectionAndStatus(t *testing.T) {
 	f := newFakeServer(t)
 	cfg, data := connectedEnv(t, f)
-	s := &state.Status{LastAttempt: time.Now(), LastError: "Serverfehler \x1b[31m(Status 500)", Warnings: []string{"w1", "w2\x07"}}
+	s := &state.Status{LastAttempt: time.Now(), LastError: "Server error \x1b[31m(status 500)", Warnings: []string{"w1", "w2\x07"}}
 	s.Save(data)
 	var out bytes.Buffer
 	if code := runStatus(nil, &out, data, cfg); code != 0 {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
 	o := out.String()
-	for _, want := range []string{f.srv.URL, "Testgerät", "7", f.fingerprint(), "Datei", "Serverfehler", "Warnungen: 2", "E-Mail-Stufe: off", "Noch nicht im Archiv: 1 Anfrage"} {
+	for _, want := range []string{f.srv.URL, "Testgerät", "7", f.fingerprint(), "file", "Server error", "Warnings: 2", "Email level: off", "Not in the archive yet: 1 request"} {
 		if !strings.Contains(o, want) {
 			t.Fatalf("Ausgabe ohne %q:\n%s", want, o)
 		}
@@ -74,7 +74,7 @@ func TestStatusShowsNextPackage(t *testing.T) {
 	if b.V != protocol.Version || len(b.Requests) == 0 || b.Requests[0].S == "" {
 		t.Fatalf("Paket %+v", b)
 	}
-	if !strings.Contains(o, "Offen: 1 Anfrage in 1 Paket") {
+	if !strings.Contains(o, "Pending: 1 request in 1 batch") {
 		t.Fatalf("Ausgabe:\n%s", o)
 	}
 	if !strings.Contains(o[i:], "\n  ") {
@@ -108,7 +108,7 @@ func TestStatusWarningsOnlyOnRequest(t *testing.T) {
 	s.Save(data)
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), "Warnungen: 2") || strings.Contains(out.String(), "projektordner") {
+	if !strings.Contains(out.String(), "Warnings: 2") || strings.Contains(out.String(), "projektordner") {
 		t.Fatalf("Ausgabe:\n%s", out.String())
 	}
 	out.Reset()
@@ -130,7 +130,7 @@ func TestStatusNothingOpenAfterSync(t *testing.T) {
 	if code := runStatus([]string{"--next"}, &out, data, cfg); code != 0 {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
-	if !strings.Contains(out.String(), "Kein Paket offen.") || strings.Contains(out.String(), "Offen:") || strings.Contains(out.String(), "{") {
+	if !strings.Contains(out.String(), "Nothing pending.") || strings.Contains(out.String(), "Pending:") || strings.Contains(out.String(), "{") {
 		t.Fatalf("Ausgabe:\n%s", out.String())
 	}
 }
@@ -148,7 +148,7 @@ func TestStatusShowsNewFields(t *testing.T) {
 	if code := runStatus(nil, &out, data, cfg); code != 0 {
 		t.Fatalf("Exit %d: %s", code, out.String())
 	}
-	if !strings.Contains(out.String(), "Neue Felder in den Sitzungsdateien (nicht übernommen): altesFeld, neuesFeld\n") ||
+	if !strings.Contains(out.String(), "New fields in the session files (not included): altesFeld, neuesFeld\n") ||
 		strings.Contains(out.String(), "GEHEIM") {
 		t.Fatalf("Ausgabe:\n%s", out.String())
 	}
@@ -160,13 +160,13 @@ func TestStatusShowsArchiveRecreated(t *testing.T) {
 	cfg, data := connectedEnv(t, f)
 	var out bytes.Buffer
 	runStatus(nil, &out, data, cfg)
-	if strings.Contains(out.String(), "Archiv fehlte") {
+	if strings.Contains(out.String(), "Archive was missing") {
 		t.Fatalf("Meldung ohne Anlass:\n%s", out.String())
 	}
 	(&state.Status{ArchiveRecreated: time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)}).Save(data)
 	out.Reset()
 	runStatus(nil, &out, data, cfg)
-	if !strings.Contains(out.String(), "Hinweis: "+deliver.MsgArchiveRecreated+" ("+when(time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC))+")\n") {
+	if !strings.Contains(out.String(), "Note: "+deliver.MsgArchiveRecreated+" ("+when(time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC))+")\n") {
 		t.Fatalf("Ausgabe:\n%s", out.String())
 	}
 }

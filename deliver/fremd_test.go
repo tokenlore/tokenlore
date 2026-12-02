@@ -71,7 +71,7 @@ func serverLike(keys ...string) *recorder {
 			for i, e := range l.list {
 				if signedBy(e, keys) == "" {
 					return client.IngestResult{}, &client.RejectedError{Status: 400, Path: fmt.Sprintf("%s[%d].s", l.name, i),
-						Msg: "Signatur passt zu keinem Schlüssel des Geräts", Reason: client.ReasonSignKeyUnknown}
+						Msg: "signature matches none of the device's signing keys", Reason: client.ReasonSignKeyUnknown}
 				}
 			}
 		}
@@ -110,7 +110,7 @@ func TestRefusedPreviousKeyLinesSkipped(t *testing.T) {
 	if dl := delivered(t, data); dl.Foreign != 2 || dl.Damaged != 0 {
 		t.Fatalf("Merker %+v", dl)
 	}
-	if !strings.Contains(strings.Join(loadStatus(t, data).Warnings, "\n"), "Archiv: "+ForeignLead(2)) {
+	if !strings.Contains(strings.Join(loadStatus(t, data).Warnings, "\n"), "Archive: "+ForeignLead(2)) {
 		t.Fatalf("Warnungen %v", loadStatus(t, data).Warnings)
 	}
 	markerMatchesArchive(t, data)
@@ -213,17 +213,17 @@ func TestEnvelopeAt(t *testing.T) {
 // Der Hinweis nennt den Ausweg: das andere Gerät auf der Webseite mit diesem zusammenlegen und danach neu koppeln
 // (Fund M15). Er sagt nicht, Neukoppeln allein ändere nichts.
 func TestForeignMessageNamesWayOut(t *testing.T) {
-	for n, lead := range map[int]string{1: "1 ältere Archivzeile geht nicht an den Server", 3: "3 ältere Archivzeilen gehen nicht an den Server"} {
+	for n, lead := range map[int]string{1: "1 older archive line is not sent to the server", 3: "3 older archive lines are not sent to the server"} {
 		m := ForeignMessage(n)
 		if !strings.HasPrefix(m, lead) {
 			t.Fatalf("%d: %q", n, m)
 		}
-		for _, want := range []string{"Neue Zahlen gehen weiter.", "Webseite", "zusammen", "danach dieses Gerät neu", "dann gehen sie mit"} {
+		for _, want := range []string{"New numbers are still sent.", "website", "merge both", "then pair this device again", "then they are sent too"} {
 			if !strings.Contains(m, want) {
 				t.Fatalf("%d: %q fehlt in %q", n, want, m)
 			}
 		}
-		if strings.Contains(m, "nicht mehr") || strings.Contains(m, "ändert daran nichts") {
+		if strings.Contains(m, "no longer") || strings.Contains(m, "changes nothing") {
 			t.Fatalf("%d: %q", n, m)
 		}
 	}

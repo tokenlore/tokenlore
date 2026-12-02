@@ -18,20 +18,20 @@ import (
 // version wird beim Bauen per -ldflags "-X main.version=…" gesetzt.
 var version = "dev"
 
-const usage = `Aufruf: tokenlore <befehl>
+const usage = `Usage: tokenlore <command>
 
-Befehle:
-  connect <url> <code> [--ca <fingerabdruck>] [--name <name>] [--vorgaenger gleich|neu|spaeter] [--frage-json]
-                  koppelt dieses Gerät mit dem Server; Exit 3: Der Server fragt nach dem Vorgänger
-  disconnect      trennt die Verbindung (Gerät danach auf dem Server sperren)
-  sync            gleicht jetzt mit dem Server ab
+Commands:
+  connect <url> <code> [--ca <fingerprint>] [--name <name>] [--vorgaenger gleich|neu|spaeter] [--frage-json]
+                  pairs this device with the server; exit 3: the server asks about the predecessor
+  disconnect      removes the connection (then revoke the device on the server)
+  sync            syncs with the server now
   status [--next] [--warnings]
-                  zeigt Verbindung, letzten Abgleich und offene Daten
-  session-start   beim Sessionstart aufrufen (Hook), merkt sich das Konto der Sitzung, meldet Hinweise und gleicht im Hintergrund ab
-  session-end     beim Sitzungsende aufrufen (Hook), gleicht im Hintergrund ab, höchstens alle 5 Minuten
-  scan            liest neue Nutzungszahlen ein
-  email           zeigt oder setzt, ob die E-Mail-Adresse mitgesendet wird
-  version         zeigt die Version
+                  shows the connection, the last sync and pending data
+  session-start   call at session start (hook): remembers the session's account, reports notes and syncs in the background
+  session-end     call at session end (hook): syncs in the background, at most every 5 minutes
+  scan            reads new usage numbers
+  email           shows or sets whether your email address is sent along
+  version         shows the version
 `
 
 func main() {
@@ -114,14 +114,14 @@ func run(args []string) int {
 		}
 		// `--json` nennt die volle Adresse und ist nur für das Auswahlfenster, nie für die Ausgabe im Chat.
 		if fromChat && slices.Contains(args[1:], "--json") {
-			fmt.Fprintln(os.Stdout, "Unbekannte Stufe \"--json\". Erlaubt: off, short, full.")
+			fmt.Fprintln(os.Stdout, "Unknown level \"--json\". Allowed: off, short, full.")
 			return 2
 		}
 		// Nur Setzen schreibt den Merkzettel und braucht die Sperre; Anzeigen läuft auch während eines Abgleichs.
 		if len(args) > 1 && args[1] != "--json" {
 			release, ok, err := deviceLock()
 			if err != nil || !ok {
-				fmt.Fprintln(os.Stderr, "Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.")
+				fmt.Fprintln(os.Stderr, "A sync is running right now. Please try again in a moment.")
 				return 1
 			}
 			defer release()
@@ -139,13 +139,13 @@ func run(args []string) int {
 			return 1
 		}
 		if !ok {
-			fmt.Println("Ein anderer Abgleich läuft gerade.")
+			fmt.Println("Another sync is running right now.")
 			return 0
 		}
 		defer release()
 		return runScan(args[1:], os.Stdout, dataDir, cfg)
 	default:
-		fmt.Fprintf(os.Stderr, "Unbekannter Befehl %q.\n\n%s", args[0], usage)
+		fmt.Fprintf(os.Stderr, "Unknown command %q.\n\n%s", args[0], usage)
 		return 2
 	}
 }
@@ -175,11 +175,11 @@ func deviceLock() (func(), bool, error) {
 func withLock(errOut io.Writer, fn func() int) int {
 	release, ok, err := lockDevice()
 	if err != nil {
-		fmt.Fprintf(errOut, "Gerätweite Sperre nicht möglich: %v\n", err)
+		fmt.Fprintf(errOut, "Could not take the device-wide lock: %v\n", err)
 		return 1
 	}
 	if !ok {
-		fmt.Fprintln(errOut, "Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.")
+		fmt.Fprintln(errOut, "A sync is running right now. Please try again in a moment.")
 		return 1
 	}
 	defer release()

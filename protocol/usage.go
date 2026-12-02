@@ -43,7 +43,7 @@ func UsageCounts(u map[string]any) (Counts, error) {
 		}
 		n, ok := wholeNumber(v)
 		if !ok || n < 0 || n > p.max {
-			return Counts{}, errors.New("usage: Zählwert keine ganze Zahl im erlaubten Bereich")
+			return Counts{}, errors.New("usage: count is not an integer in the allowed range")
 		}
 		*p.dst(&c) = n
 	}
@@ -190,37 +190,37 @@ func checkUsage(node any, depth int, n *int) error {
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) {
 			if !ExtraKey.MatchString(k) {
-				return errors.New("usage: Schlüssel ungültig")
+				return errors.New("usage: key invalid")
 			}
 			vals = append(vals, x[k])
 		}
 	case []any:
 		if len(x) > UsageMaxList {
-			return errors.New("usage: Liste zu lang")
+			return errors.New("usage: list too long")
 		}
 		vals = x
 	}
 	for _, v := range vals {
 		*n++
 		if *n > UsageMaxValues {
-			return errors.New("usage: zu viele Werte")
+			return errors.New("usage: too many values")
 		}
 		switch x := v.(type) {
 		case map[string]any, []any:
 			if depth+1 > UsageMaxDepth {
-				return errors.New("usage: zu tief")
+				return errors.New("usage: nested too deeply")
 			}
 			if err := checkUsage(x, depth+1, n); err != nil {
 				return err
 			}
 		case string:
 			if len([]rune(x)) > MaxExtraString || hasControl(x) || HasSpoofRune(x) {
-				return errors.New("usage: Text ungültig")
+				return errors.New("usage: text invalid")
 			}
 		case bool, nil:
 		default:
 			if !finiteNumber(x) {
-				return errors.New("usage: Wert ungültig")
+				return errors.New("usage: value invalid")
 			}
 		}
 	}

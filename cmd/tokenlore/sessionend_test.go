@@ -233,7 +233,7 @@ func TestSessionEndDeliversWithoutDuplicates(t *testing.T) {
 	// Was die Sperre eben abgewiesen hat, holt der nächste Lauf nach; danach noch ein sync und ein Sitzungsende.
 	syncRun(data, cfg, args...)
 	syncRun(data, cfg)
-	if code, out, _ := syncRun(data, cfg, "--ended", main); code != 0 || !strings.Contains(out, "Nichts Neues.") {
+	if code, out, _ := syncRun(data, cfg, "--ended", main); code != 0 || !strings.Contains(out, "Nothing new.") {
 		t.Fatalf("letzter Lauf: Exit %d: %s", code, out)
 	}
 

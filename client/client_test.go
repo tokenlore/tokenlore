@@ -222,11 +222,11 @@ func TestIngestStatusMapping(t *testing.T) {
 	if err != nil || res.Requests != 5 || res.Sessions != 4 || res.Accounts != 2 {
 		t.Errorf("200: %+v %v", res, err)
 	}
-	if _, err := ingest(401, nil, `{"error":"Schlüssel ungültig"}`); !errors.Is(err, ErrUnauthorized) {
+	if _, err := ingest(401, nil, `{"error":"invalid key"}`); !errors.Is(err, ErrUnauthorized) {
 		t.Errorf("401: %v", err)
 	}
 	retry := func(status int, hdr map[string]string, want time.Duration) {
-		_, err := ingest(status, hdr, `{"error":"später"}`)
+		_, err := ingest(status, hdr, `{"error":"later"}`)
 		var re *RetryError
 		if !errors.As(err, &re) || re.Status != status || re.After != want {
 			t.Errorf("%d %v: %#v", status, hdr, err)
@@ -238,16 +238,16 @@ func TestIngestStatusMapping(t *testing.T) {
 	retry(503, map[string]string{"Retry-After": "Wed, 21 Oct 2015 07:28:00 GMT"}, 5*time.Second)
 	retry(429, map[string]string{"Retry-After": "-3"}, 5*time.Second)
 
-	_, err = ingest(400, nil, `{"error":"liegt in der Zukunft","path":"requests[3].ts"}`)
+	_, err = ingest(400, nil, `{"error":"in the future","path":"requests[3].ts"}`)
 	var rej *RejectedError
-	if !errors.As(err, &rej) || rej.Status != 400 || rej.Path != "requests[3].ts" || rej.Msg != "liegt in der Zukunft" {
+	if !errors.As(err, &rej) || rej.Status != 400 || rej.Path != "requests[3].ts" || rej.Msg != "in the future" {
 		t.Errorf("400: %#v", err)
 	}
 	_, err = ingest(413, nil, `kein JSON`)
 	if !errors.As(err, &rej) || rej.Status != 413 {
 		t.Errorf("413: %#v", err)
 	}
-	_, err = ingest(500, nil, `{"error":"intern"}`)
+	_, err = ingest(500, nil, `{"error":"internal"}`)
 	var se *ServerError
 	if !errors.As(err, &se) || se.Status != 500 {
 		t.Errorf("500: %#v", err)
@@ -478,11 +478,11 @@ func TestPairValidatesResponse(t *testing.T) {
 		}
 	}
 
-	srv = pairServer(t, root, 401, `{"error":"Code ungültig"}`, nil)
+	srv = pairServer(t, root, 401, `{"error":"Invalid code"}`, nil)
 	if _, err := newClient(t, srv.URL, root, 5*time.Second).Pair(context.Background(), "c", "n", "linux", "amd64", testSource, testServerID, false, testSign, PairPredecessor{}); !errors.Is(err, ErrBadCode) {
 		t.Errorf("401: %v", err)
 	}
-	srv = pairServer(t, root, 429, `{"error":"zu viele"}`, nil)
+	srv = pairServer(t, root, 429, `{"error":"too many"}`, nil)
 	var re *RetryError
 	if _, err := newClient(t, srv.URL, root, 5*time.Second).Pair(context.Background(), "c", "n", "linux", "amd64", testSource, testServerID, false, testSign, PairPredecessor{}); !errors.As(err, &re) {
 		t.Errorf("429: %v", err)
@@ -602,7 +602,7 @@ func TestTransportErrorIsCleaned(t *testing.T) {
 	// Format-Zeichen (z. B. U+202E) kann ein IA5-SAN nicht tragen; direkt prüfen.
 	inner := errors.New("a‮b\x1b[2J" + strings.Repeat("z", 500))
 	te = &TransportError{Err: inner}
-	if s := te.Error(); strings.ContainsAny(s, "‮\x1b") || utf8.RuneCountInString(strings.TrimPrefix(s, "Server nicht erreichbar: ")) > 200 {
+	if s := te.Error(); strings.ContainsAny(s, "‮\x1b") || utf8.RuneCountInString(strings.TrimPrefix(s, "Server not reachable: ")) > 200 {
 		t.Errorf("%q", s)
 	}
 	if !errors.Is(te, inner) {
@@ -652,7 +652,7 @@ func TestOnlyValidSelfSignedRootIsPinned(t *testing.T) {
 		srv := caServer(t, 200, ca.PEM())
 		if _, _, err := FetchCA(context.Background(), mustURL(t, srv.URL)); err == nil {
 			t.Errorf("FetchCA: %s angenommen", name)
-		} else if !strings.Contains(err.Error(), "keine gültige Stamm-CA") {
+		} else if !strings.Contains(err.Error(), "not a valid root CA") {
 			t.Errorf("FetchCA %s: Meldung %q", name, err)
 		}
 	}
@@ -687,7 +687,7 @@ func TestNewWithoutCAUsesSystemRoots(t *testing.T) {
 	if !errors.As(err, &ua) {
 		t.Fatalf("unknown authority erwartet, bekam: %v", err)
 	}
-	if err.Error() != MsgCertUntrusted || !strings.Contains(err.Error(), "--ca <fingerabdruck>") || strings.Contains(err.Error(), "gepinnt") {
+	if err.Error() != MsgCertUntrusted || !strings.Contains(err.Error(), "--ca <fingerprint>") || strings.Contains(err.Error(), "pinned") {
 		t.Errorf("ohne CA neutrale Meldung erwartet, bekam: %q", err)
 	}
 
@@ -806,7 +806,7 @@ func TestCertErrorMessageDependsOnPinning(t *testing.T) {
 	if err == nil || err.Error() != MsgCertMismatch {
 		t.Fatalf("gepinnt: %v", err)
 	}
-	if !strings.Contains(MsgCertMismatch, "gepinnten CA") || strings.Contains(MsgCertUntrusted, "gepinnt") {
+	if !strings.Contains(MsgCertMismatch, "pinned CA") || strings.Contains(MsgCertUntrusted, "pinned") {
 		t.Errorf("Texte vertauscht: %q / %q", MsgCertMismatch, MsgCertUntrusted)
 	}
 	if got := CertMessage(err); got != MsgCertMismatch {
@@ -902,7 +902,7 @@ func TestIngestNoticesParsed(t *testing.T) {
 // Servers, bei Info, Pair und Ingest, ohne Wiederholung. Jedes andere 503 bleibt RetryError.
 func TestOldDatabase(t *testing.T) {
 	root := testpki.NewRoot(t)
-	const msg = "Die Datenbank des Servers stammt von einer älteren Version; bitte neu einrichten."
+	const msg = "The server's database is from an older version; please set it up again."
 	body := `{"error":"` + msg + `","reason":"old_database"}`
 	check := func(name string, err error, want string) {
 		t.Helper()
@@ -946,14 +946,14 @@ func TestOldDatabase(t *testing.T) {
 	}
 }
 
-// 400 mit reason "sign_key_unknown" (Signatur passt zu keinem Schlüssel des Geräts, Fund M12): RejectedError trägt den
+// 400 mit reason "sign_key_unknown" (signature matches none of the device's signing keys, Fund M12): RejectedError trägt den
 // Grund, bereinigt; unbekannte Gründe und Gründe aus einem zu großen Rumpf bleiben leer.
 func TestRejectedReason(t *testing.T) {
 	root := testpki.NewRoot(t)
 	for name, tc := range map[string]struct {
 		body, want string
 	}{
-		"bekannt":   {`{"error":"Signatur passt zu keinem Schlüssel des Geräts","path":"requests[0].s","reason":"sign_key_unknown"}`, ReasonSignKeyUnknown},
+		"bekannt":   {`{"error":"signature matches none of the device's signing keys","path":"requests[0].s","reason":"sign_key_unknown"}`, ReasonSignKeyUnknown},
 		"ohne":      {`{"error":"x","path":"requests[0].s"}`, ""},
 		"unbekannt": {`{"error":"x","reason":"was anderes"}`, ""},
 		"zu groß":   {`{"reason":"sign_key_unknown","x":"` + strings.Repeat("a", 70*1024) + `"}`, ""},

@@ -1,8 +1,14 @@
 # Changelog
 
-Was sich am Plugin für dich ändert. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
+What changes in the plugin for you. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/). Entries for older versions stay in German, as they were written.
 
-## Unveröffentlicht
+## Unreleased
+
+## 0.10.0 – 2026-12-02
+
+### Changed
+
+- tokenlore speaks English: all messages, menus and command descriptions, and the documentation (README, SECURITY.md, PROTOCOL.md).
 
 ## 0.9.2 – 2026-11-14
 

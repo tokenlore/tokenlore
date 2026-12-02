@@ -7,9 +7,9 @@ import { firstLine, runDirect } from './direct.ts'
 // die es bei „Status im Detail“ unverändert zeigt. connect, sync und disconnect bleiben eigene Befehle.
 // Ohne dieses Modul läuft die Befehlsdatei plugin/commands/menu.md: Sie zeigt den Status und nennt die Befehle.
 
-const STATUS = 'Status im Detail'
-const EMAIL = 'E-Mail-Stufe ändern'
-const UPDATE = 'Plugin aktualisieren'
+const STATUS = 'Detailed status'
+const EMAIL = 'Change email level'
+const UPDATE = 'Update plugin'
 
 // Grenze für die beiden Aufrufe von `claude plugin …`: Der Marktplatz kommt per Git, das darf dauern.
 const UPDATE_TIMEOUT_MS = 5 * 60 * 1000
@@ -24,12 +24,12 @@ export function summary(status: string): string {
       .find(l => l.startsWith(`${key}: `))
       ?.slice(key.length + 2)
       .trim()
-  const device = line('Gerät')?.replace(/ \(Nummer \d+\)$/, '')
-  const last = line('Letzter Erfolg')
+  const device = line('Device')?.replace(/ \(ID \d+\)$/, '')
+  const last = line('Last success')
   if (!device) {
-    return status.includes('Nicht verbunden') ? 'Nicht verbunden.' : 'Stand unbekannt.'
+    return status.includes('Not connected') ? 'Not connected.' : 'State unknown.'
   }
-  return `Gerät ${device}, letzter Abgleich: ${last ?? 'unbekannt'}.`
+  return `Device ${device}, last sync: ${last ?? 'unknown'}.`
 }
 
 // update holt die Marktplatz-Liste neu und aktualisiert das Plugin. `claude plugin update` frischt die Liste nur auf,
@@ -39,14 +39,14 @@ export function summary(status: string): string {
 export async function update($: any): Promise<{ text: string }> {
   const run = (argv: string[]) => $.process.run(argv, { timeoutMs: UPDATE_TIMEOUT_MS })
   const done = (first: string, ...more: string[]) => ({ text: [first, ...more].join('\n  ') })
-  const failed = (why: string) => done(`✗ Aktualisieren ging nicht: ${why}`, `von Hand im Terminal: ${COMMANDS}`)
-  $.ui.toast('tokenlore: Plugin wird aktualisiert …')
+  const failed = (why: string) => done(`✗ Update didn't work: ${why}`, `by hand in the terminal: ${COMMANDS}`)
+  $.ui.toast('tokenlore: updating the plugin …')
   let market, r
   try {
     market = await run(['claude', 'plugin', 'marketplace', 'update', 'tokenlore'])
     r = market.exitCode === 0 ? await run(['claude', 'plugin', 'update', 'tokenlore@tokenlore', '--json']) : undefined
   } catch {
-    return failed('claude ließ sich nicht starten.')
+    return failed('claude could not be started.')
   }
   if (!r) {
     return failed(firstLine(market))
@@ -61,19 +61,19 @@ export async function update($: any): Promise<{ text: string }> {
     return failed(u.message ?? firstLine(r))
   }
   if (u.updateOutcome === 'up_to_date') {
-    return done(`✓ Plugin ist aktuell (${u.oldVersion})`, `geprüft mit: ${COMMANDS}`)
+    return done(`✓ Plugin is up to date (${u.oldVersion})`, `checked with: ${COMMANDS}`)
   }
   if (u.updateOutcome !== 'updated') {
-    return done(`· ${u.message ?? 'Nicht aktualisiert.'}`, `ausgeführt: ${COMMANDS}`) // etwa skipped
+    return done(`· ${u.message ?? 'Not updated.'}`, `ran: ${COMMANDS}`) // etwa skipped
   }
   const filled = await $.prompt
     .fill({ text: '/reload-plugins ' })
     .then((f: any) => f?.isFilled !== false)
     .catch(() => false)
   const reload = filled
-    ? 'Enter lädt die neue Version (/reload-plugins steht im Eingabefeld)'
-    : '/reload-plugins eingeben lädt die neue Version (oder Claude Code neu starten)'
-  return done(`✓ Plugin aktualisiert: ${u.oldVersion} → ${u.newVersion}`, reload, `ausgeführt: ${COMMANDS}`)
+    ? 'Press Enter to load the new version (/reload-plugins is in the input field)'
+    : 'Enter /reload-plugins to load the new version (or restart Claude Code)'
+  return done(`✓ Plugin updated: ${u.oldVersion} → ${u.newVersion}`, reload, `ran: ${COMMANDS}`)
 }
 
 export const register: Register = on => {
@@ -84,12 +84,12 @@ export const register: Register = on => {
     }
     let answer: string
     try {
-      answer = await $.ui.ask(`tokenlore: ${summary(status.text)} Was möchtest du tun?`, {
+      answer = await $.ui.ask(`tokenlore: ${summary(status.text)} What would you like to do?`, {
         header: 'tokenlore',
         options: [STATUS, EMAIL, UPDATE],
       })
     } catch {
-      return { text: 'Abgebrochen.' }
+      return { text: 'Canceled.' }
     }
     // Aktualisieren und E-Mail-Stufe nennen das Ergebnis zuerst (✓, · oder ✗), der Status den Stand nach einem Pfeil:
     // Im Chat steht sonst nur /tokenlore:menu.
@@ -97,11 +97,11 @@ export const register: Register = on => {
       case STATUS:
         return { text: `${STATUS}\n→ ${summary(status.text)}\n${status.text}` }
       case EMAIL:
-        return (await chooseLevel($)) ?? { text: '✗ Das E-Mail-Fenster ging nicht auf. Setzen mit /tokenlore:email off|short|full.' }
+        return (await chooseLevel($)) ?? { text: "✗ The email selection dialog didn't open. Set the level with /tokenlore:email off|short|full." }
       case UPDATE:
         return update($)
       default:
-        return { text: 'Nichts gewählt.' }
+        return { text: 'Nothing chosen.' }
     }
   }).catch(($, e, next) => next(e)) // Fehler im Modul: die Befehlsdatei läuft
 
