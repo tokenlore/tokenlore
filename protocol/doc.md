@@ -307,9 +307,11 @@ Before pairing, the plugin fetches `GET /api/plugin/info` and derives `device_so
 
 **Computing `device_source`:** HMAC-SHA256; the key is the ID from the identity file `tokenlore-id` in the Claude configuration folder as text (32 hex characters, lower case), the message is the `server_id` from `GET /api/plugin/info` as text (64 hex characters, lower case); the result is sent as 64 hex characters, lower case. Without the ID it cannot be worked back, and every server gets a different value. If the server moves to another address with its database, `device_source` stays the same. The server does not store `device_source` raw, but per user as a hex HMAC-SHA256 keyed with a salt of that user's own that never leaves the server; so the same computer cannot be linked in the database across two accounts on the same server.
 
+**The ID:** The plugin creates a new ID at random (128 bits) and does not derive it from the system ID, so two computers with the same system ID (one cloned from the other before installation) send different values of `device_source`.
+
 **Signing key:** The plugin creates the key pair at the first pairing and keeps it at every later pairing, also after `disconnect`. It stores the public part right when it creates the key, because it cannot be derived from a lost private key.
 
-Only if the private key is missing is a new one created when pairing. The plugin remembers the public part of the replaced key and from then on sends it in `sign_public_keys_previous`, so that a new server can also check old lines.
+A new one is created when pairing only if the private key is missing, or if the ID was just created and the plugin has no signing key on record for this data directory; a key found under the same name then is not taken over, because it can only come from another computer (for example the original of a cloned disk). The plugin remembers the public part of the replaced key and from then on sends it in `sign_public_keys_previous`, so that a new server can also check old lines.
 
 The server stores `sign_public_key` on the new device key and each entry of `sign_public_keys_previous` on the device; keys this device already has are not stored twice.
 

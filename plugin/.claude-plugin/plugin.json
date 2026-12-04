@@ -1,5 +1,5 @@
 {
   "name": "tokenlore",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Reads the usage numbers of your Claude Code sessions (tokens, models, tools, times – never content) and sends them for analysis to the tokenlore server you pair this device with."
 }

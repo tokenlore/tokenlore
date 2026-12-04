@@ -114,37 +114,12 @@ func NewIdentityID() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// identityDeriveKey ist der feste Schlüssel, mit dem DeriveIdentityID die Kennung aus der Systemkennung ableitet.
-const identityDeriveKey = "tokenlore-id-v1"
-
-// DeriveIdentityID leitet die Kennung eines Konfigurationsordners aus der Systemkennung ab: die ersten 32 Hex-Zeichen
-// von HMAC-SHA256 (Schlüssel identityDeriveKey) über machine, einen Zeilenumbruch und den echten Pfad von configDir:
-// absolut, mit aufgelösten Symlinks; scheitert das Auflösen (etwa weil der Ordner fehlt), der absolute, bereinigte Pfad.
-// machine ist schon der Hash aus device.MachineHash; die rohe Systemkennung kommt hier nie vor. Derselbe Ordner auf
-// demselben Rechner ergibt immer dieselbe Kennung, auch über einen Symlink erreicht; ein anderer Ordner (etwa der eines
-// zweiten Benutzers desselben Rechners) eine andere. Ohne gültige Systemkennung ist das Ergebnis leer.
-func DeriveIdentityID(machine, configDir string) string {
-	if !machinePattern.MatchString(machine) {
-		return ""
-	}
-	dir, err := filepath.Abs(configDir)
-	if err != nil {
-		return ""
-	}
-	dir = filepath.Clean(dir)
-	if real, err := filepath.EvalSymlinks(dir); err == nil {
-		dir = real
-	}
-	m := hmac.New(sha256.New, []byte(identityDeriveKey))
-	m.Write([]byte(machine + "\n" + dir))
-	return hex.EncodeToString(m.Sum(nil))[:32]
-}
-
 // EnsureIdentity liefert die Kennung dieses Konfigurationsordners und legt die Datei an, wenn nötig:
 //   - Datei gültig: sie gilt, auch wenn die Kopie abweicht.
 //   - Datei fehlt oder ist kaputt, Kopie gültig: die Kopie gilt und wird in die Datei geschrieben.
-//   - Datei fehlt, keine Kopie: Kennung aus DeriveIdentityID, mit machine als Systemkennung; derselbe Rechner bekommt
-//     so dieselbe Kennung zurück. Ohne Systemkennung eine zufällige.
+//   - Datei fehlt, keine Kopie: neue zufällige Kennung (NewIdentityID), mit machine als Systemkennung. Zufällig,
+//     nicht aus Systemkennung und Ordner abgeleitet: Ein vor der Installation bitgenau geklonter Rechner hat beides
+//     gleich und bekäme sonst die Kennung des Originals.
 //   - Datei kaputt, keine Kopie: ebenso; die kaputte Datei bleibt als tokenlore-id.kaputt erhalten.
 //
 // copy ist die Kopie aus dem Merkzettel (nil = keine). Die Systemkennung wird hier nicht verglichen, das
@@ -176,17 +151,36 @@ func EnsureIdentity(configDir string, copy *state.Identity, machine string) (sta
 		}
 		origin = IdentityNewForBroken
 	}
-	newID := DeriveIdentityID(machine, configDir)
-	if newID == "" {
-		if newID, err = NewIdentityID(); err != nil {
-			return state.Identity{}, 0, err
-		}
+	newID, err := NewIdentityID()
+	if err != nil {
+		return state.Identity{}, 0, err
 	}
 	id := state.Identity{ID: newID, Machine: machine}
 	if err := WriteIdentity(configDir, id); err != nil {
 		return state.Identity{}, 0, fmt.Errorf("Could not write the ID file: %w", err)
 	}
 	return id, origin, nil
+}
+
+// IdentityWillBeNew sagt, ohne etwas zu schreiben, ob EnsureIdentity mit denselben Werten eine neue Kennung anlegen
+// würde: Die Datei fehlt oder ist kaputt, und die Kopie fehlt oder ist ungültig. Ist die Datei nicht lesbar, ist die
+// Antwort false; EnsureIdentity bricht dann ohnehin ab.
+func IdentityWillBeNew(configDir string, copy *state.Identity) bool {
+	b, err := os.ReadFile(IdentityPath(configDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	if err == nil {
+		if _, ok := parseIdentity(b); ok {
+			return false
+		}
+	}
+	if copy != nil {
+		if _, ok := normalizeIdentity(*copy); ok {
+			return false
+		}
+	}
+	return true
 }
 
 // keepBroken benennt die kaputte Kennungsdatei in tokenlore-id.kaputt um; liegt dort schon eine, in

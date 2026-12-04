@@ -185,10 +185,28 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 	if st, err := state.Load(dataDir); err == nil {
 		prevIdent = st.Identity
 	}
-	ident, newForBroken, code, ok := resolveIdentity(out, dataDir, configDir)
+
+	// Den Signaturschlüssel vor der Kennungsdatei und vor jedem Schritt übers Netz laden oder erzeugen und lokal
+	// ablegen. Entsteht die Kennung gleich neu und kennt der Merkzettel keinen Schlüssel, wird ein vorhandener nicht
+	// übernommen (ensureSignKey). Stünde die Kennungsdatei zuerst und scheiterte danach etwas, fände ein neuer Versuch
+	// die Kennung als vorhanden und übernähme einen mitgeklonten Schlüssel. Ein öffentlicher Schlüssel, den der Server
+	// kennt, gehört so immer zu einem hier abgelegten privaten; er bleibt stehen.
+	// Ist die Kennungsdatei da, aber nicht lesbar, bricht connect vorher ab (wie EnsureIdentity): Sonst merkte sich der
+	// Merkzettel womöglich einen mitgeklonten Schlüssel, bevor klar ist, ob die Kennung neu entsteht.
+	if _, _, err := claudecode.ReadIdentity(configDir); err != nil {
+		fmt.Fprintln(out, client.Clean(fmt.Errorf("Could not read the ID file: %w", err).Error()))
+		return 1
+	}
+	sk, err := ensureSignKey(dataDir, claudecode.IdentityWillBeNew(configDir, prevIdent))
+	if err != nil {
+		fmt.Fprintf(out, "%s – pairing canceled.\n", client.Clean(err.Error()))
+		return 1
+	}
+	ident, origin, code, ok := resolveIdentity(out, dataDir, configDir)
 	if !ok {
 		return code
 	}
+	newForBroken := origin == claudecode.IdentityNewForBroken
 
 	// Mit --ca wird die CA des Servers geholt und gegen den Fingerabdruck geprüft; ohne --ca (Server mit öffentlich
 	// beglaubigtem Zertifikat) gibt es weder Abruf noch Pinning, der Client vertraut den System-Zertifikaten.
@@ -223,13 +241,6 @@ func runConnect(ctx context.Context, args []string, out io.Writer, dataDir, conf
 		return 1
 	}
 
-	// Den Signaturschlüssel erst laden oder erzeugen und lokal ablegen, dann koppeln: Ein öffentlicher Schlüssel, den der
-	// Server kennt, gehört immer zu einem hier abgelegten privaten. Scheitert danach etwas, bleibt er stehen.
-	sk, err := ensureSignKey(dataDir)
-	if err != nil {
-		fmt.Fprintf(out, "%s – pairing canceled.\n", client.Clean(err.Error()))
-		return 1
-	}
 	// Vorgänger und Antwort gehen nur an einen Server, der sie kennt; ein älterer lehnte sie mit 400 ab.
 	var pred client.PairPredecessor
 	if info.Has(client.FeaturePredecessor) {
@@ -363,30 +374,26 @@ func identityWasHere(prev *state.Identity, id, machine string) bool {
 
 // resolveIdentity liefert die Kennung dieses Konfigurationsordners (Datei tokenlore-id, notfalls aus der Kopie im
 // Merkzettel oder neu). Stammt die Datei von einem anderen Rechner, wird dieser Rechner ein eigenes Gerät: Er
-// bekommt eine neue Kennung, die bisherige wird Vorgänger. newForBroken: Die Datei war unlesbar und ohne Kopie, die
-// Kennung ist neu. Ist ok false, ist code der Exit-Code.
-func resolveIdentity(out io.Writer, dataDir, configDir string) (id state.Identity, newForBroken bool, code int, ok bool) {
+// bekommt eine neue Kennung, die bisherige wird Vorgänger. origin sagt, woher die Kennung kam (claudecode.EnsureIdentity).
+// Ist ok false, ist code der Exit-Code.
+func resolveIdentity(out io.Writer, dataDir, configDir string) (id state.Identity, origin claudecode.IdentityOrigin, code int, ok bool) {
 	st, err := state.Load(dataDir)
 	if err != nil {
 		fmt.Fprintf(out, "Could not read the state file: %s\n", client.Clean(err.Error()))
-		return state.Identity{}, false, 1, false
+		return state.Identity{}, 0, 1, false
 	}
 	machine := machineHash()
-	id, origin, err := claudecode.EnsureIdentity(configDir, st.Identity, machine)
+	id, origin, err = claudecode.EnsureIdentity(configDir, st.Identity, machine)
 	if err != nil {
 		fmt.Fprintln(out, client.Clean(err.Error()))
-		return state.Identity{}, false, 1, false
+		return state.Identity{}, 0, 1, false
 	}
 	switch origin {
 	case claudecode.IdentityFromCopy:
 		fmt.Fprintf(out, "ID file %s was missing or damaged and has been restored from the state file.\n", claudecode.IdentityFile)
 	case claudecode.IdentityNewForBroken:
-		how := "this folder gets a new ID"
-		if id.ID == claudecode.DeriveIdentityID(machine, configDir) {
-			how = "the ID is derived from this computer's system ID"
-		}
-		fmt.Fprintf(out, "ID file %s was damaged and has been kept next to it as %s.kaputt; %s.\n",
-			claudecode.IdentityFile, claudecode.IdentityFile, how)
+		fmt.Fprintf(out, "ID file %s was damaged and has been kept next to it as %s.kaputt; this folder gets a new ID.\n",
+			claudecode.IdentityFile, claudecode.IdentityFile)
 	}
 	switch {
 	case claudecode.MachineConflict(id, machine):
@@ -402,9 +409,9 @@ func resolveIdentity(out io.Writer, dataDir, configDir string) (id state.Identit
 	}
 	if err != nil {
 		fmt.Fprintf(out, "Could not write the ID file: %s\n", client.Clean(err.Error()))
-		return state.Identity{}, false, 1, false
+		return state.Identity{}, 0, 1, false
 	}
-	return id, origin == claudecode.IdentityNewForBroken, 0, true
+	return id, origin, 0, true
 }
 
 // machineHash liefert den Hash der Systemkennung; Tests ersetzen es, um einen anderen Rechner nachzustellen.

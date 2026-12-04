@@ -96,53 +96,38 @@ func TestEnsureIdentityFirstTimeCreatesFile(t *testing.T) {
 	}
 }
 
-// Ohne Datei und Kopie leitet EnsureIdentity die Kennung aus der Systemkennung und dem Ordner ab: Wird die Datei
-// gelöscht, kommt dieselbe Kennung zurück. Ein anderer Rechner oder ein anderer Ordner (etwa ein zweiter Benutzer
-// desselben Rechners) bekommt eine andere. Die Systemkennung selbst steht nicht in der Kennung.
-func TestEnsureIdentityDerivedFromMachine(t *testing.T) {
+// Ein Rechner, der vor der Installation bitgenau geklont wurde, hat denselben Claude-Ordner unter demselben Pfad und
+// dieselbe Systemkennung, aber noch keine Kennungsdatei. Er muss trotzdem eine eigene Kennung bekommen, sonst hält
+// der Server ihn für das Original (Bug 2026-12-04-klon-vor-installation-gleiche-kennung).
+func TestEnsureIdentityClonedBeforeInstallDiffers(t *testing.T) {
 	dir := t.TempDir()
-	first, origin, err := EnsureIdentity(dir, nil, testMachine)
+	original, origin, err := EnsureIdentity(dir, nil, testMachine)
 	if err != nil || origin != IdentityNew {
 		t.Fatal(origin, err)
 	}
-	if first.ID != DeriveIdentityID(testMachine, dir) || strings.Contains(testMachine, first.ID) {
-		t.Fatalf("Kennung %s nicht abgeleitet", first.ID)
+	// Klon: gleicher Pfad, gleiche Systemkennung, Kennungsdatei noch nicht da.
+	if err := os.Remove(IdentityPath(dir)); err != nil {
+		t.Fatal(err)
 	}
-	os.Remove(IdentityPath(dir))
-	again, _, _ := EnsureIdentity(dir, nil, testMachine)
-	if again != first {
-		t.Fatalf("nach Löschen %+v, vorher %+v", again, first)
+	clone, origin, err := EnsureIdentity(dir, nil, testMachine)
+	if err != nil || origin != IdentityNew {
+		t.Fatal(origin, err)
 	}
-	// Derselbe Ordner, anders geschrieben, ergibt dieselbe Kennung.
-	if DeriveIdentityID(testMachine, dir+string(filepath.Separator)+".") != first.ID {
-		t.Fatal("Schreibweise des Ordners ändert die Kennung")
+	if clone.ID == original.ID {
+		t.Fatalf("Klon hat dieselbe Kennung %s wie das Original", clone.ID)
 	}
-	// Derselbe Ordner über einen Symlink ergibt dieselbe Kennung wie über den echten Pfad.
-	link := filepath.Join(t.TempDir(), "verweis")
-	if err := os.Symlink(dir, link); err != nil {
-		t.Skip("Symlink nicht möglich:", err)
+	// Die Systemkennung steht weiter in der Datei, damit ein später kopierter Ordner erkannt wird.
+	if clone.Machine != testMachine || readIDFile(t, dir) != clone {
+		t.Fatalf("Datei %+v", readIDFile(t, dir))
 	}
-	if DeriveIdentityID(testMachine, link) != first.ID {
-		t.Fatal("Symlink auf denselben Ordner ändert die Kennung")
-	}
-	// Auflösen scheitert (Ordner fehlt): der bereinigte Pfad gilt, das Ergebnis ist stabil und nicht leer.
-	gone := filepath.Join(t.TempDir(), "fehlt")
-	if g := DeriveIdentityID(testMachine, gone); g == "" || g != DeriveIdentityID(testMachine, gone+string(filepath.Separator)+".") {
-		t.Fatalf("fehlender Ordner: %q", g)
-	}
-	other, _, _ := EnsureIdentity(t.TempDir(), nil, testMachine)
-	mach, _, _ := EnsureIdentity(t.TempDir(), nil, otherMach)
-	if other.ID == first.ID || mach.ID == first.ID || other.ID == mach.ID {
-		t.Fatalf("gleiche Kennung für anderen Ordner oder Rechner: %s %s %s", first.ID, other.ID, mach.ID)
-	}
-	if DeriveIdentityID("", dir) != "" {
-		t.Fatal("ohne Systemkennung abgeleitet")
-	}
-	// Kaputte Datei ohne Kopie: ebenfalls abgeleitet, die kaputte bleibt daneben.
+	// Kaputte Datei ohne Kopie: ebenfalls neu und zufällig, die kaputte bleibt daneben.
 	writeID(t, dir, "kaputt")
-	broken, origin, _ := EnsureIdentity(dir, nil, testMachine)
-	if origin != IdentityNewForBroken || broken.ID != first.ID {
-		t.Fatalf("kaputte Datei: %+v %v", broken, origin)
+	broken, origin, err := EnsureIdentity(dir, nil, testMachine)
+	if err != nil || origin != IdentityNewForBroken || broken.ID == clone.ID || broken.Machine != testMachine {
+		t.Fatalf("kaputte Datei: %+v %v %v", broken, origin, err)
+	}
+	if _, err := os.Stat(IdentityPath(dir) + brokenSuffix); err != nil {
+		t.Fatal("kaputte Datei nicht aufbewahrt:", err)
 	}
 }
 
@@ -340,5 +325,36 @@ func TestPredecessorSource(t *testing.T) {
 	}
 	if got := PredecessorSource(state.Identity{ID: otherID}, testServerID); got != "" {
 		t.Fatalf("ohne Vorgänger %q", got)
+	}
+}
+
+// IdentityWillBeNew sagt voraus, ob EnsureIdentity eine neue Kennung anlegt, und schreibt nichts.
+func TestIdentityWillBeNew(t *testing.T) {
+	cp := &state.Identity{ID: testID, Machine: testMachine}
+	bad := &state.Identity{ID: "kaputt"}
+	for _, c := range []struct {
+		name, file string
+		copy       *state.Identity
+		want       bool
+	}{
+		{"nichts", "", nil, true},
+		{"nur Kopie", "", cp, false},
+		{"ungültige Kopie", "", bad, true},
+		{"gültige Datei", `{"id":"` + testID + `"}`, nil, false},
+		{"kaputte Datei", "kaputt", nil, true},
+		{"kaputte Datei mit Kopie", "kaputt", cp, false},
+	} {
+		dir := t.TempDir()
+		if c.file != "" {
+			writeID(t, dir, c.file)
+		}
+		if got := IdentityWillBeNew(dir, c.copy); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+		_, origin, err := EnsureIdentity(dir, c.copy, testMachine)
+		isNew := origin == IdentityNew || origin == IdentityNewForBroken
+		if err != nil || isNew != c.want {
+			t.Errorf("%s: EnsureIdentity origin %v err %v, Vorhersage %v", c.name, origin, err, c.want)
+		}
 	}
 }

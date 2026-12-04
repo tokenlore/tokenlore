@@ -16,6 +16,7 @@ import (
 	"github.com/tokenlore/tokenlore/deliver"
 	"github.com/tokenlore/tokenlore/internal/testpki"
 	"github.com/tokenlore/tokenlore/protocol"
+	"github.com/tokenlore/tokenlore/secret"
 	"github.com/tokenlore/tokenlore/state"
 	"github.com/zalando/go-keyring"
 )
@@ -378,5 +379,181 @@ func TestMsgRefusedPreviousNamesWayOut(t *testing.T) {
 		if !strings.Contains(msgRefusedPrevious, want) {
 			t.Fatalf("%q fehlt in %q", want, msgRefusedPrevious)
 		}
+	}
+}
+
+// putForeignSignKey legt einen fremden Signaturschlüssel unter dem Namen dieses Datenordners ab, wie ihn ein bitgenauer
+// Klon vom Original mitbringt (Ablage nach TOKENLORE_SECRET_STORE), und liefert seinen öffentlichen Teil.
+func putForeignSignKey(t *testing.T, data string) string {
+	t.Helper()
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := secret.SaveSignKey(data, priv); err != nil {
+		t.Fatal(err)
+	}
+	return protocol.EncodeSignPublicKey(pub)
+}
+
+// storedSignPub ist der öffentliche Teil des Schlüssels, der jetzt in der Ablage kind liegt.
+func storedSignPub(t *testing.T, data, kind string) string {
+	t.Helper()
+	priv, _, err := secret.LoadSignKey(data, kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return protocol.EncodeSignPublicKey(priv.Public().(ed25519.PublicKey))
+}
+
+// Klon vor der Installation: Die Kennung entsteht neu und der Merkzettel kennt keinen Schlüssel, aber unter dem Namen
+// des Datenordners liegt schon einer (Schlüsselspeicher oder sign.key, vom Original mitgeklont). connect übernimmt ihn
+// nicht, sondern erzeugt einen eigenen, legt ihn an seiner Stelle ab und meldet nur ihn.
+func TestConnectNewIdentityIgnoresForeignSignKey(t *testing.T) {
+	for _, store := range []string{"", "file"} {
+		for _, broken := range []bool{false, true} {
+			setMachine(t, machineA)
+			cfg, data := connectEnv(t)
+			keyring.MockInit()
+			t.Setenv("TOKENLORE_SECRET_STORE", store)
+			if broken {
+				writeIdentityFile(t, cfg, "kaputt")
+			}
+			foreign := putForeignSignKey(t, data)
+			f := newFakeServer(t)
+			mustConnect(t, cfg, data, f)
+			st, _ := state.Load(data)
+			if st.SignPublicKey == foreign || !protocol.ValidSignPublicKey(st.SignPublicKey) || len(st.SignPublicKeysPrevious) != 0 {
+				t.Fatalf("Ablage %q, kaputt %v: Merkzettel %q %v (fremd %q)", store, broken, st.SignPublicKey, st.SignPublicKeysPrevious, foreign)
+			}
+			if b := pairBody(t, f, 0); b["sign_public_key"] != st.SignPublicKey || len(previousOf(b)) != 0 {
+				t.Fatalf("Ablage %q, kaputt %v: Pair %v", store, broken, b)
+			}
+			if got := storedSignPub(t, data, st.SignKeyStore); got != st.SignPublicKey {
+				t.Fatalf("Ablage %q, kaputt %v: abgelegt %q, gemerkt %q", store, broken, got, st.SignPublicKey)
+			}
+		}
+	}
+}
+
+// Gegenprobe: Die Kennung kommt aus der Datei, der Datenordner ist frisch, der Schlüssel liegt im Schlüsselspeicher.
+// connect übernimmt ihn wie bisher.
+func TestConnectExistingIdentityAdoptsStoredSignKey(t *testing.T) {
+	setMachine(t, machineA)
+	cfg, data := connectEnv(t)
+	keyring.MockInit()
+	t.Setenv("TOKENLORE_SECRET_STORE", "")
+	writeIdentityFile(t, cfg, `{"id":"`+fixedID+`","machine":"`+machineA+`","predecessor":""}`+"\n")
+	pub := putForeignSignKey(t, data)
+	f := newFakeServer(t)
+	mustConnect(t, cfg, data, f)
+	st, _ := state.Load(data)
+	if st.SignPublicKey != pub || st.SignKeyStore != "keyring" {
+		t.Fatalf("Merkzettel %q %q, want %q", st.SignPublicKey, st.SignKeyStore, pub)
+	}
+	if b := pairBody(t, f, 0); b["sign_public_key"] != pub {
+		t.Fatalf("Pair %v", b)
+	}
+}
+
+// Kennt der Merkzettel den Schlüssel, bleibt er, auch wenn die Kennung neu entsteht.
+func TestConnectNewIdentityKeepsRememberedSignKey(t *testing.T) {
+	setMachine(t, machineA)
+	cfg, data := connectEnv(t)
+	keyring.MockInit()
+	t.Setenv("TOKENLORE_SECRET_STORE", "")
+	pub := putForeignSignKey(t, data)
+	st, _ := state.Load(data)
+	st.SignPublicKey, st.SignKeyStore = pub, "keyring"
+	if err := st.Save(data); err != nil {
+		t.Fatal(err)
+	}
+	f := newFakeServer(t)
+	mustConnect(t, cfg, data, f)
+	if st, _ := state.Load(data); st.SignPublicKey != pub || len(st.SignPublicKeysPrevious) != 0 {
+		t.Fatalf("Merkzettel %q %v, want %q", st.SignPublicKey, st.SignPublicKeysPrevious, pub)
+	}
+	if b := pairBody(t, f, 0); b["sign_public_key"] != pub {
+		t.Fatalf("Pair %v", b)
+	}
+}
+
+// Klon vor der Installation, erster connect scheitert vor dem Koppeln (Server-Kennung nicht abrufbar). Die
+// Kennungsdatei steht danach schon; der zweite connect findet sie als vorhanden. Auch dann darf er den mitgeklonten
+// Schlüssel nicht übernehmen: Den eigenen hat schon der erste Versuch angelegt und gemerkt.
+func TestConnectNewIdentityRetryAfterFailureKeepsOwnSignKey(t *testing.T) {
+	setMachine(t, machineA)
+	cfg, data := connectEnv(t)
+	keyring.MockInit()
+	t.Setenv("TOKENLORE_SECRET_STORE", "")
+	foreign := putForeignSignKey(t, data)
+	f := newFakeServer(t)
+	f.infoCode, f.infoBody = 503, `{"error":"unavailable"}`
+	args := []string{f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x"}
+	if code, out := connect(t, data, cfg, args...); code == 0 {
+		t.Fatalf("erster Versuch sollte scheitern: %s", out)
+	}
+	f.infoCode, f.infoBody = 0, ""
+	mustConnect(t, cfg, data, f)
+	st, _ := state.Load(data)
+	if st.SignPublicKey == foreign || !protocol.ValidSignPublicKey(st.SignPublicKey) {
+		t.Fatalf("Merkzettel %q, fremd %q", st.SignPublicKey, foreign)
+	}
+	if b := pairBody(t, f, 0); b["sign_public_key"] != st.SignPublicKey {
+		t.Fatalf("Pair %v", b)
+	}
+}
+
+// Klon vor der Installation, beim ersten connect scheitert das Ablegen des neuen Signaturschlüssels. Die Kennungsdatei
+// darf dann noch nicht stehen: Sonst fände der zweite connect die Kennung als vorhanden und übernähme den
+// mitgeklonten Schlüssel.
+func TestConnectNewIdentitySignKeySaveFailsKeepsIdentityNew(t *testing.T) {
+	setMachine(t, machineA)
+	cfg, data := connectEnv(t)
+	keyring.MockInit()
+	t.Setenv("TOKENLORE_SECRET_STORE", "")
+	foreign := putForeignSignKey(t, data)
+	old := saveSignKey
+	saveSignKey = func(string, ed25519.PrivateKey) (string, error) { return "", errors.New("Platte voll") }
+	f := newFakeServer(t)
+	args := []string{f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x"}
+	code, out := connect(t, data, cfg, args...)
+	saveSignKey = old
+	if code == 0 {
+		t.Fatalf("erster Versuch sollte scheitern: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(cfg, "tokenlore-id")); !os.IsNotExist(err) {
+		t.Fatalf("Kennungsdatei steht nach gescheitertem Ablegen: %v", err)
+	}
+	mustConnect(t, cfg, data, f)
+	st, _ := state.Load(data)
+	if st.SignPublicKey == foreign || !protocol.ValidSignPublicKey(st.SignPublicKey) {
+		t.Fatalf("Merkzettel %q, fremd %q", st.SignPublicKey, foreign)
+	}
+}
+
+// Kennungsdatei da, aber nicht lesbar: connect bricht ab, bevor es einen Signaturschlüssel übernimmt oder sich merkt.
+func TestConnectUnreadableIdentityStopsBeforeSignKey(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("als root ist jede Datei lesbar")
+	}
+	setMachine(t, machineA)
+	cfg, data := connectEnv(t)
+	keyring.MockInit()
+	t.Setenv("TOKENLORE_SECRET_STORE", "")
+	putForeignSignKey(t, data)
+	writeIdentityFile(t, cfg, `{"id":"`+fixedID+`"}`)
+	p := filepath.Join(cfg, "tokenlore-id")
+	if err := os.Chmod(p, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(p, 0o600) })
+	f := newFakeServer(t)
+	code, out := connect(t, data, cfg, f.srv.URL, "123456", "--ca", f.fingerprint(), "--name", "x")
+	if code == 0 || !strings.Contains(out, "Could not read the ID file") {
+		t.Fatalf("Exit %d: %s", code, out)
+	}
+	if st, _ := state.Load(data); st.SignPublicKey != "" || st.SignKeyStore != "" {
+		t.Fatalf("Merkzettel kennt einen Schlüssel: %q %q", st.SignPublicKey, st.SignKeyStore)
 	}
 }

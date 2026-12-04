@@ -34,13 +34,24 @@ type signKeyResult struct {
 // unbrauchbar ist. Der private Schlüssel wird abgelegt, bevor der öffentliche Teil in state.json steht; beides
 // geschieht vor dem Koppeln. Ein Lesefehler der Ablage (etwa Zeitgrenze des Schlüsselspeichers) erzeugt keinen neuen:
 // Der vorhandene Schlüssel bliebe sonst still ersetzt.
-func ensureSignKey(dataDir string) (signKeyResult, error) {
+//
+// newIdentity: Die Kennung wird bei diesem connect neu entstehen (claudecode.IdentityWillBeNew). Kennt der Merkzettel dann keinen Schlüssel, stammt
+// ein Schlüssel unter dem Namen dieses Datenordners nicht von diesem Rechner, sondern etwa vom Original eines bitgenau
+// geklonten Rechners (gleicher Pfad, gleicher Eintrag im Schlüsselspeicher). Er wird nicht übernommen: Es entsteht ein
+// neuer, der ihn an seiner Stelle ersetzt.
+func ensureSignKey(dataDir string, newIdentity bool) (signKeyResult, error) {
 	st, err := state.Load(dataDir)
 	if err != nil {
 		return signKeyResult{}, fmt.Errorf("Could not read the state file: %w", err)
 	}
 	var res signKeyResult
-	priv, kind, err := secret.LoadSignKey(dataDir, st.SignKeyStore)
+	var priv ed25519.PrivateKey
+	var kind string
+	if newIdentity && st.SignPublicKey == "" && st.SignKeyStore == "" {
+		err = secret.ErrSignKeyNotFound
+	} else {
+		priv, kind, err = secret.LoadSignKey(dataDir, st.SignKeyStore)
+	}
 	switch {
 	case err == nil:
 	case errors.Is(err, secret.ErrSignKeyNotFound), errors.Is(err, secret.ErrSignKeyBad):

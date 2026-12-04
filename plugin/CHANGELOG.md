@@ -4,6 +4,14 @@ What changes in the plugin for you. Format based on [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.10.1 – 2026-12-04
+
+### Fixed
+
+- If you cloned a computer's disk before installing tokenlore, the clone was taken for the original when pairing: the original's device was paired again and stopped sending data, and no second device appeared on the website. A new ID file now always gets a random ID, so a clone becomes a device of its own. If the ID file is lost or damaged and there is no copy in the data directory (for example because you deleted both), your computer gets a new ID. To keep it the same device, use "Pair again" on the old device's card on the website (Settings → "Devices & accounts") and pair with that code; with an ordinary code it becomes a new device. See "The identity file" in the README.
+- Such a clone could also find the original's signing key in the system keychain and take it over when pairing; then the two computers kept taking the key from each other, and each one in turn reported "The server no longer knows this device's signing key …". When your computer gets a new ID and tokenlore has no signing key on record for it, pairing now creates a new signing key of its own.
+- If this already happened to you (the original computer reports "This device was paired again elsewhere …"), update tokenlore on both computers. Then, on the clone only, delete `~/.claude/tokenlore-id` and the tokenlore data directory (see "Storage and keys" in the README) and pair with a new code: the clone becomes a device of its own. On the original, pair again with a new code; it gets its old device back. What the clone sent under the original's device until then stays there.
+
 ## 0.10.0 – 2026-12-02
 
 ### Changed

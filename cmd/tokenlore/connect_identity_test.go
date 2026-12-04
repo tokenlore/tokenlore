@@ -117,15 +117,13 @@ func TestConnectRestoresIdentityFromCopy(t *testing.T) {
 	}
 }
 
-// Kennungsdatei und Datenordner gelöscht: Derselbe Rechner bekommt dieselbe Kennung zurück (aus der Systemkennung
-// abgeleitet) und meldet dieselbe device_source, bleibt auf dem Server also dasselbe Gerät. Ohne lesbare
-// Systemkennung gibt es nichts abzuleiten; dann ist die Kennung zufällig und neu.
+// Kennungsdatei und Datenordner gelöscht: Es gibt nichts, woraus die Kennung zurückkäme; sie ist zufällig und neu,
+// mit und ohne lesbare Systemkennung, und die device_source ändert sich. Geändert, weil eine aus der Systemkennung
+// abgeleitete Kennung einen vor der Installation geklonten Rechner zum Original machte (Bug
+// 2026-12-04-klon-vor-installation-gleiche-kennung).
 func TestConnectIdentityWhenFileAndCopyGone(t *testing.T) {
-	for _, c := range []struct {
-		machine string
-		same    bool
-	}{{machineA, true}, {"", false}} {
-		setMachine(t, c.machine)
+	for _, machine := range []string{machineA, ""} {
+		setMachine(t, machine)
 		cfg, data := connectEnv(t)
 		f := newFakeServer(t)
 		mustConnect(t, cfg, data, f)
@@ -134,10 +132,10 @@ func TestConnectIdentityWhenFileAndCopyGone(t *testing.T) {
 		os.RemoveAll(data)
 		mustConnect(t, cfg, data, f)
 		got := identityFile(t, cfg)
-		if (got.ID == first.ID) != c.same || (sentSource(t, f) == sourceFor(t, first.ID, f)) != c.same {
-			t.Fatalf("Systemkennung %q: Kennung vorher %s, nachher %s", c.machine, first.ID, got.ID)
+		if got.ID == first.ID || sentSource(t, f) == sourceFor(t, first.ID, f) {
+			t.Fatalf("Systemkennung %q: Kennung vorher %s, nachher %s", machine, first.ID, got.ID)
 		}
-		if got.Machine != c.machine {
+		if got.Machine != machine {
 			t.Fatalf("Systemkennung in der Datei %q", got.Machine)
 		}
 	}
@@ -358,38 +356,31 @@ func TestConnectCopyOfOtherIdentityIsCautious(t *testing.T) {
 	}
 }
 
-// Kaputte Kennungsdatei ohne Kopie im Merkzettel. War die bisherige Kennung zufällig (ältere Installation), entsteht die
-// Kennung aus der Systemkennung neu und weicht ab: Das alte Gerät liefert von hier nicht mehr. War sie schon
-// abgeleitet, kommt dieselbe zurück, und es gibt keine frühere Kennung.
-// Geändert, weil eine fehlende oder kaputte Datei ohne Kopie nicht mehr zufällig neu entsteht (Entscheidung M2).
+// Kaputte Kennungsdatei ohne Kopie im Merkzettel: Die Kennung entsteht zufällig neu und weicht ab, das alte Gerät
+// liefert von hier nicht mehr. Geändert, weil die Kennung nicht mehr aus der Systemkennung abgeleitet wird (Bug
+// 2026-12-04-klon-vor-installation-gleiche-kennung).
 func TestConnectBrokenIdentityWithoutCopy(t *testing.T) {
-	for _, random := range []bool{true, false} {
-		setMachine(t, machineA)
-		cfg, data := connectEnv(t)
-		os.MkdirAll(cfg, 0o700)
-		if random {
-			writeIdentityFile(t, cfg, `{"id":"`+fixedID+`","machine":"`+machineA+`"}`)
-		}
-		f := newFakeServer(t)
-		mustConnect(t, cfg, data, f)
-		st, err := state.Load(data)
-		if err != nil {
-			t.Fatal(err)
-		}
-		st.Identity = nil
-		if err := st.Save(data); err != nil {
-			t.Fatal(err)
-		}
-		writeIdentityFile(t, cfg, "kaputt")
-		out := mustConnect(t, cfg, data, f)
-		derived := claudecode.DeriveIdentityID(machineA, cfg)
-		if got := identityFile(t, cfg); got.ID != derived {
-			t.Fatalf("Kennung %s, abgeleitet %s", got.ID, derived)
-		}
-		if !strings.Contains(out, "derived from this computer's system ID") ||
-			strings.Contains(out, "belonged to an earlier ID of this computer") != random {
-			t.Fatalf("zufällig=%v, Ausgabe:\n%s", random, out)
-		}
+	setMachine(t, machineA)
+	cfg, data := connectEnv(t)
+	f := newFakeServer(t)
+	mustConnect(t, cfg, data, f)
+	before := identityFile(t, cfg)
+	st, err := state.Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Identity = nil
+	if err := st.Save(data); err != nil {
+		t.Fatal(err)
+	}
+	writeIdentityFile(t, cfg, "kaputt")
+	out := mustConnect(t, cfg, data, f)
+	if got := identityFile(t, cfg); got.ID == before.ID || got.Machine != machineA {
+		t.Fatalf("Kennung %+v, vorher %+v", got, before)
+	}
+	if !strings.Contains(out, "this folder gets a new ID") ||
+		!strings.Contains(out, "belonged to an earlier ID of this computer") {
+		t.Fatalf("Ausgabe:\n%s", out)
 	}
 }
 

@@ -38,7 +38,7 @@ func connectedEnv(t *testing.T, f *fakeServer) (cfg, data string) {
 	}
 	// Ein Merkzettel mit Signaturschlüssel liegt schon da, wie connect ihn hinterlässt, damit Tests ihn vorher und
 	// nachher vergleichen können.
-	if _, err := ensureSignKey(data); err != nil {
+	if _, err := ensureSignKey(data, false); err != nil {
 		t.Fatal(err)
 	}
 	return cfg, data
