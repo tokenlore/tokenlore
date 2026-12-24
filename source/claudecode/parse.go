@@ -99,6 +99,9 @@ func (v *looseBool) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// ToolAlias bildet einen Werkzeugnamen ab, bevor er ins Archiv geht (main setzt toolalias).
+var ToolAlias = func(name string) string { return name }
+
 type contentBlock struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
@@ -228,7 +231,7 @@ func parseLine(b []byte) (line, error) {
 	if json.Unmarshal(r.Message.Content, &blocks) == nil {
 		for _, c := range blocks {
 			if c.Type == "tool_use" && c.Name != "" {
-				l.ToolNames = append(l.ToolNames, c.Name)
+				l.ToolNames = append(l.ToolNames, ToolAlias(c.Name))
 			}
 		}
 	}

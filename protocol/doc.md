@@ -96,7 +96,7 @@ The content line contains only the keys of this table; any other key is an error
 | `cc_version` | string | no | like `cc_version` | `version` (Claude Code version) |
 | `stop_reason` | string | no | like `stop_reason` | last non-empty `message.stop_reason` |
 | `subagent` | bool | yes | – | request from a subagent (file under `subagents/` or `isSidechain: true`) |
-| `tools` | {name: count} | no | tool name, count | names of the `tool_use` blocks from `message.content` with their counts; only the names, never the inputs |
+| `tools` | {name: count} | no | tool name, count | names of the `tool_use` blocks from `message.content` with their counts; only the names, never the inputs. MCP tools (`mcp__<server>__<tool>`) appear as `mcp__s<8 hex>__t<8 hex>` (HMAC under a key that stays on the device) or `mcp__hidden`, never in clear text |
 | `account_id` | string | no | ID | a session has exactly one account: if the session already has an account in the archive (same or previous month), that one; otherwise the account at session start (`sitzungen.jsonl`), otherwise `ownerAccountUuid`, otherwise the account of the session doing the archiving. Account of a session: the one the desktop app passes in `CLAUDE_CODE_ACCOUNT_UUID`, otherwise `oauthAccount.accountUuid` from `.claude.json` |
 | `prompt_cache_requested` | string | no | like `effort` | `promptCacheRequested`, e.g. `1h` or `5m` |
 | `tool_input_stream_ms` | int | no | 0 – 86,400,000 | `toolInputStreamMs` |

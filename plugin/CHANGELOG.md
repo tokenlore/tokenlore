@@ -4,6 +4,10 @@ What changes in the plugin for you. Format based on [Keep a Changelog](https://k
 
 ## Unreleased
 
+### Changed
+
+- Names of MCP tools no longer leave your computer in clear text. `mcp__<server>__<tool>` goes into the archive as `mcp__s<8 hex>__t<8 hex>`, keyed with a secret that exists only on your computer; the same server keeps the same short name, so usage stays countable. The mapping is kept locally in `tool-aliases.tsv` in the data directory. Requests already in the archive keep their names, because archive lines are never changed. See "Tool names" in the README.
+
 ## 0.10.1 – 2026-12-04
 
 ### Fixed
