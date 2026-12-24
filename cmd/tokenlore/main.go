@@ -13,6 +13,7 @@ import (
 	"github.com/tokenlore/tokenlore/lock"
 	"github.com/tokenlore/tokenlore/source/claudecode"
 	"github.com/tokenlore/tokenlore/state"
+	"github.com/tokenlore/tokenlore/toolalias"
 )
 
 // version wird beim Bauen per -ldflags "-X main.version=…" gesetzt.
@@ -36,6 +37,12 @@ Commands:
 
 func main() {
 	client.Version = version
+	// MCP-Namen nie im Klartext ins Archiv; ohne Schlüssel gehen sie als mcp__hidden.
+	var aliaser *toolalias.Aliaser
+	if dir, err := state.DataDir(); err == nil {
+		aliaser, _ = toolalias.New(dir)
+	}
+	claudecode.ToolAlias = aliaser.Alias
 	os.Exit(run(os.Args[1:]))
 }
 
